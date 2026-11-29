@@ -1042,23 +1042,6 @@ body:not([data-view="landing"]) .scroll-rule { display: none; }
   border-radius: 6px;
 }
 
-/* 视频层：铺满 hero，位于内容之下 */
-.hero-video { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; }
-.hero-video__el {
-  width: 100%; height: 100%;
-  object-fit: cover;
-  display: block;
-  filter: saturate(.92) contrast(1.03) brightness(.92);
-  transform: scale(1.02);                 /* 轻微放大，避免边缘露底 */
-}
-/* 遮罩：左侧压暗保证文字对比，右侧保留画面 */
-.hero-video__veil {
-  position: absolute; inset: 0;
-  background:
-    linear-gradient(98deg, rgba(12,16,12,.86) 0%, rgba(12,16,12,.72) 30%, rgba(12,16,12,.38) 58%, rgba(12,16,12,.28) 78%, rgba(12,16,12,.52) 100%),
-    linear-gradient(180deg, rgba(12,16,12,.35) 0%, rgba(12,16,12,0) 22%, rgba(12,16,12,0) 74%, rgba(12,16,12,.45) 100%);
-}
-
 /* 文案区：在视频上改为浅色，并整体下移、限宽，和右上角留出呼吸感 */
 .landing-hero-copy { position: relative; z-index: 1; max-width: 640px; padding: 8px 0 24px; }
 .landing-hero .landing-eyebrow { color: rgba(255,255,255,.72); margin-bottom: 22px; }
@@ -1105,3 +1088,121 @@ body:not([data-view="landing"]) .scroll-rule { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .hero-video__el { transform: none; }
 }
+
+/* ---------- 介绍页：整页固定视频背景（覆盖全部区块，滚动时保持不动） ---------- */
+.landing-video-bg {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden;
+  background: #0b0f0c;
+  pointer-events: none;
+}
+.landing-video-bg__el {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  filter: saturate(.95) contrast(1.04) brightness(.92);
+  transform: scale(1.03);        /* 留一点余量，避免窗口缩放露边 */
+  will-change: transform;
+}
+/* 遮罩：整体压暗保证白字可读，中部略透出画面，上下加深形成包裹感 */
+.landing-video-bg__veil {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(120% 90% at 78% 12%, rgba(10,14,11,.10) 0%, rgba(10,14,11,.34) 55%, rgba(8,11,9,.62) 100%),
+    linear-gradient(180deg, rgba(8,11,9,.58) 0%, rgba(8,11,9,.30) 24%, rgba(8,11,9,.36) 66%, rgba(8,11,9,.70) 100%);
+}
+
+/* 内容整体抬到视频层之上；工作表/登录视图不受影响（它们不在 .landing 内） */
+.landing { position: relative; z-index: 1; color: #f4f6f1; }
+.landing a { color: inherit; }
+
+/* 在深色视频上重新定义设计变量：文字转浅色、浅底转玻璃 */
+.landing {
+  --ink-900: #f4f6f1;                        /* 主文字 */
+  --ink-700: #dbe0d6;                        /* 次文字 */
+  --ink-500: rgba(255,255,255,.74);          /* 辅助文字 */
+  --ink-400: rgba(255,255,255,.62);
+  --ink-300: rgba(255,255,255,.44);          /* 弱化文字/占位 */
+  --ink-200: rgba(255,255,255,.22);          /* 线条 */
+  --ink-100: rgba(255,255,255,.15);          /* 更淡的线条 */
+  --ink-050: rgba(255,255,255,.07);          /* 浅底块 */
+  --paper: rgba(18,23,18,.46);               /* 卡片/面板：深色玻璃 */
+  --canvas: transparent;
+  --line: rgba(255,255,255,.20);
+  --line-soft: rgba(255,255,255,.14);
+  --line-strong: rgba(255,255,255,.34);
+  --accent-soft: rgba(230,235,223,.16);      /* 强调底色改半透明，避免亮块跳出来 */
+}
+
+/* 英雄区：不再自带背景，改为在整页视频上排版 */
+.landing-hero {
+  position: relative;
+  background: none;
+  border-radius: 0;
+  min-height: calc(100svh - var(--header-h));
+  padding-block: clamp(40px, 7svh, 88px) max(72px, calc(env(safe-area-inset-bottom) + 56px));
+  padding-inline: 0;
+  overflow: visible;
+}
+.landing-hero .landing-hero-copy { max-width: 640px; padding: 0; }
+.landing-hero .landing-eyebrow { color: rgba(255,255,255,.72); }
+.landing-hero h1 { color: #fff; }
+.landing-hero .landing-description { color: rgba(255,255,255,.86); }
+.landing-hero .landing-explore {
+  margin-top: 30px; padding: 0 22px; height: 46px; gap: 18px;
+  border: 1px solid rgba(255,255,255,.55); border-radius: 999px;
+  color: #fff; background: rgba(255,255,255,.06);
+  backdrop-filter: blur(6px);
+  transition: background .25s ease, border-color .25s ease, color .25s ease;
+}
+.landing-hero .landing-explore:hover { background: #fff; color: #1c1c1c; border-color: #fff; }
+.landing-hero .landing-explore::after { display: none; }
+.landing-hero .landing-hero-bottom { color: rgba(255,255,255,.7); border-bottom-color: rgba(255,255,255,.22); }
+
+/* 右侧纸卡：容器玻璃化，浅卡保持白纸、深卡保持深色 */
+.landing-hero .landing-art {
+  background: rgba(255,255,255,.06);
+  border-color: rgba(255,255,255,.2);
+  backdrop-filter: blur(8px);
+  border-radius: 6px;
+}
+.landing-hero .art-index, .landing-hero .art-caption { color: rgba(255,255,255,.66); }
+.landing-hero .art-caption { border-color: rgba(255,255,255,.18); }
+.landing-hero .opportunity-orbit { border-color: rgba(255,255,255,.18); }
+.landing-hero .talent-card {
+  background: #fff; color: #1c1c1c;
+  --ink-900: #1c1c1c; --ink-700: #454545; --ink-500: #686868;
+  --ink-300: #bdbdb9; --ink-050: #f4f4f1; --line: #dededb;
+}
+.landing-hero .future-card { background: #141414; color: #fff; box-shadow: 0 18px 40px #0007; }
+
+/* 其它区块：卡片/面板统一玻璃化，边界用半透明线 */
+.landing .journey-card,
+.landing .process-grid li,
+.landing .connection-person,
+.landing .landing-explore,
+.landing .closing-link { backdrop-filter: blur(8px); }
+.landing .journey-card { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.2); }
+.landing .journey-card:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.34); box-shadow: 0 18px 40px #0006; }
+.landing .landing-closing { background: rgba(255,255,255,.05); }
+.landing .landing-cta { background: #141414; border-color: rgba(255,255,255,.18); color: #fff; }
+.landing .landing-cta:hover { background: #22271f; }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-video-bg__el { transform: none; }
+}
+
+/* ---------- 介绍页：顶栏配合深色视频背景 ---------- */
+body[data-view="landing"] .site-header {
+  background: rgba(10, 14, 11, .55);
+  border-bottom-color: rgba(255,255,255,.14);
+  backdrop-filter: blur(14px) saturate(1.1);
+}
+body[data-view="landing"] .site-header .brand,
+body[data-view="landing"] .site-header .public-nav a,
+body[data-view="landing"] .site-header .header-note { color: #f2f5ef; }
+body[data-view="landing"] .site-header .brand small,
+body[data-view="landing"] .site-header .brand-dot { color: rgba(255,255,255,.55); border-left-color: rgba(255,255,255,.18); }
+body[data-view="landing"] .site-header .brand .mark { background: #f2f5ef; color: #12160f; }
+body[data-view="landing"] .site-header .public-nav a { color: rgba(255,255,255,.82); }
+body[data-view="landing"] .site-header .public-nav a:hover { color: #fff; }
+
+/* 视频背景只在介绍页可见；登录/工作台视图恢复浅色 */
+body:not([data-view="landing"]) .landing-video-bg { display: none; }
