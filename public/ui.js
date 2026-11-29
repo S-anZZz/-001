@@ -110,6 +110,70 @@
     return card;
   }
 
+
+  // ---------- WheelPicker（滚轮选择：日期 / 小时 / 分钟） ----------
+  const WHEEL_ITEM_H = 36;
+  function WheelPicker({ columns = [], onChange } = {}) {
+    const wrap = el('div', { class: 'wheel', role: 'group' });
+    const cols = [];
+    columns.forEach((col) => {
+      const node = el('div', { class: 'wheel__col', tabindex: '0', role: 'listbox', 'aria-label': col.label || '' });
+      // 上下留白，让首尾选项也能滚到中间
+      node.append(el('div', { class: 'wheel__pad', 'aria-hidden': 'true' }));
+      const items = (col.options || []).map((opt, i) => {
+        const item = el('div', {
+          class: 'wheel__item', role: 'option', dataset: { index: String(i) },
+          text: typeof opt === 'string' ? opt : opt.label,
+        });
+        if (typeof opt !== 'string') item.dataset.value = String(opt.value);
+        item.addEventListener('click', () => { node.scrollTo({ top: i * WHEEL_ITEM_H, behavior: 'smooth' }); });
+        node.append(item);
+        return item;
+      });
+      node.append(el('div', { class: 'wheel__pad', 'aria-hidden': 'true' }));
+      let selected = 0;                                   // 当前选中下标（状态优先，滚动只是同步它）
+      const readIndex = () => Math.max(0, Math.min(items.length - 1, Math.round(node.scrollTop / WHEEL_ITEM_H)));
+      const applySelected = (i) => {
+        selected = Math.max(0, Math.min(items.length - 1, i));
+        items.forEach((it, idx) => it.classList.toggle('is-active', idx === selected));
+        node.setAttribute('aria-activedescendant', items[selected]?.id || '');
+      };
+      applySelected(0);
+      const sync = () => {
+        applySelected(readIndex());
+        if (onChange) onChange(getValues());
+      };
+      let t = null;
+      node.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(sync, 60); }, { passive: true });
+      // 键盘：上下键微调
+      node.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        e.preventDefault();
+        const i = readIndex() + (e.key === 'ArrowDown' ? 1 : -1);
+        node.scrollTo({ top: Math.max(0, Math.min(items.length - 1, i)) * WHEEL_ITEM_H, behavior: 'smooth' });
+      });
+      cols.push({ node, items, readIndex, col, get selected() { return selected; }, set selected(v) { applySelected(v); node.scrollTop = v * WHEEL_ITEM_H; } });
+      wrap.append(el('div', { class: 'wheel__group' }, node, el('span', { class: 'wheel__label', text: col.label || '' })));
+    });
+
+    function getValues() {
+      const out = {};
+      cols.forEach(({ items, selected, col }) => {
+        const it = items[selected] || items[0];
+        out[col.key] = it ? (it.dataset.value ?? it.textContent) : undefined;
+      });
+      return out;
+    }
+    function setIndex(key, index) {
+      const c = cols.find((x) => x.col.key === key);
+      if (c) c.selected = index;
+    }
+    wrap.getValues = getValues;
+    wrap.setIndex = setIndex;
+    wrap.sync = () => cols.forEach((c) => { c.node.dispatchEvent(new Event('scroll')); });
+    return wrap;
+  }
+
   // ---------- DataTable ----------
   function DataTable({ columns = [], rows = [], loading, empty = '暂无数据', rowKey } = {}) {
     const wrap = el('div', { class: 'table-scroll' });
@@ -253,5 +317,5 @@
     });
   }
 
-  global.UI = { esc, el, Button, Field, Badge, StatusBadge, Card, DataTable, Modal, confirm, Toast, EmptyState, Skeleton, Section, applyTheme, bindTheme };
+  global.UI = { esc, el, Button, Field, Badge, StatusBadge, Card, DataTable, Modal, confirm, Toast, EmptyState, Skeleton, Section, WheelPicker, applyTheme, bindTheme };
 })(window);

@@ -1087,19 +1087,99 @@ PANELS.favorites = async (p) => {
 };
 
 // askInterview：企业发起面试邀约（填写时间与方式）
+// askInterview：邀面试（滚轮选时间 + 地点自定义输入，不再要求手输格式）
 async function askInterview(id) {
-  const t = prompt('请输入面试本地时间，格式 YYYY-MM-DD HH:mm');
-  if (!t) return; // 取消则不发起
-  try {
-    const scheduledAt = futureInterviewTime(t);
-    const online = await UI.confirm({ title: '面试形式', message: '请选择本次面试的形式', confirmText: '线上面试', cancelText: '线下面试' });
-    await api(`/api/applications/${id}/interview`, {
-      method: 'POST',
-      body: JSON.stringify({ scheduledAt, mode: online ? 'online' : 'offline' })
-    });
-    notify('面试邀约已发送，等待候选人确认');
-    await openTab('apps');
-  } catch (err) { notify(err.message); }
+  // 默认明天 10:00，避免用户选到过去时间
+  const base = new Date(Date.now() + 86400000);
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(Date.now() + i * 86400000);
+    return { value: d.toISOString().slice(0, 10), label: `${d.getMonth() + 1}月${d.getDate()}日 ${['日','一','二','三','四','五','六'][d.getDay()]}` };
+  });
+  const hours = Array.from({ length: 24 }, (_, i) => ({ value: String(i), label: `${String(i).padStart(2, '0')} 时` }));
+  const minutes = ['00', '15', '30', '45'].map((m) => ({ value: m, label: `${m} 分` }));
+
+  const wheel = UI.WheelPicker({
+    columns: [
+      { key: 'day', label: '日期', options: days },
+      { key: 'hour', label: '小时', options: hours },
+      { key: 'minute', label: '分钟', options: minutes },
+    ],
+  });
+
+  const modeSeg = UI.el('div', { class: 'seg', role: 'tablist', 'aria-label': '面试形式' });
+  let mode = 'online';
+  [['online', '线上面试'], ['offline', '线下面试']].forEach(([key, label], i) => {
+    const b = UI.el('button', {
+      type: 'button', role: 'tab', class: i === 0 ? 'active' : '', 'aria-selected': i === 0 ? 'true' : 'false',
+      onclick: () => {
+        mode = key;
+        [...modeSeg.children].forEach((x) => {
+          const on = x.dataset.mode === key;
+          x.classList.toggle('active', on);
+          x.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        place.control.placeholder = key === 'online' ? '会议链接 / 腾讯会议号（可自定义）' : '公司地址 / 会议室（可自定义）';
+      },
+      dataset: { mode: key },
+    }, label);
+    modeSeg.append(b);
+  });
+
+  const place = UI.Field({ label: '面试地点（自定义）', placeholder: '会议链接 / 腾讯会议号（可自定义）', name: 'place' });
+  const note = UI.Field({ label: '给候选人的备注（可选）', rows: 2, placeholder: '例如：请提前 10 分钟进入，准备一段项目介绍' });
+
+  const content = UI.el('div', { class: 'interview-form' },
+    wheel,
+    modeSeg,
+    UI.el('div', { class: 'row' }, place, note));
+
+  const modal = UI.Modal({
+    title: '邀约面试',
+    width: 620,
+    content,
+    actions: [
+      UI.Button({ label: '取消', variant: 'secondary', size: 'sm', onClick: () => modal.close() }),
+      UI.Button({
+        label: '发送邀约', variant: 'primary', size: 'sm',
+        onClick: async (e, btn) => {
+          const picked = wheel.getValues();
+          const hh = String(picked.hour || '10').padStart(2, '0');
+          const mm = String(picked.minute || '00').padStart(2, '0');
+          // 用本地时间构造，交给后端做未来时间校验（页面不再限制输入格式）
+          const at = new Date(`${picked.day}T${hh}:${mm}:00`);
+          if (!Number.isFinite(at.getTime()) || at.getTime() <= Date.now()) {
+            UI.Toast('请选择一个未来的时间', 'warn');
+            return;
+          }
+          const placeText = place.control.value.trim();
+          const noteText = note.control.value.trim();
+          const composed = [placeText ? `地点：${placeText}` : '', noteText].filter(Boolean).join('｜').slice(0, 120);
+          try {
+            btn.classList.add('is-loading');
+            await api(`/api/applications/${id}/interview`, {
+              method: 'POST',
+              body: JSON.stringify({ scheduledAt: at.toISOString(), mode, note: composed }),
+            });
+            modal.close();
+            UI.Toast('面试邀约已发送，等待候选人确认', 'ok');
+            await openTab('apps');
+          } catch (err) { UI.Toast(err.message, 'bad'); }
+          finally { btn.classList.remove('is-loading'); }
+        },
+      }),
+    ],
+  });
+
+  // 初始化滚轮到「明天 10:00」
+  setTimeout(() => {
+    const dayIdx = days.findIndex((d) => d.value === base.toISOString().slice(0, 10));
+    wheel.setIndex('day', Math.max(1, dayIdx));   // 默认明天，避免选到已过去的今天
+    wheel.setIndex('hour', 10);
+    wheel.setIndex('minute', 0);
+    wheel.sync();
+    setTimeout(() => { wheel.setIndex('day', Math.max(1, dayIdx)); wheel.setIndex('hour', 10); wheel.sync(); }, 120);
+  }, 60);
+  return modal;
 }
 
 // toggleFollow：关注/取消关注企业

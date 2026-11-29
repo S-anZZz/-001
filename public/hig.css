@@ -595,3 +595,26 @@ input.is-invalid, select.is-invalid, textarea.is-invalid { border-color: var(--s
 
 /* 登录面板里的演示账号提示 */
 .auth-demo { margin: 6px 0 2px; color: var(--ink-500); line-height: 1.7; }
+
+/* 滚轮选择器（iOS 风格） */
+.wheel { display: flex; gap: 12px; justify-content: center; padding: 6px 0 2px; }
+.wheel__group { position: relative; display: grid; justify-items: center; gap: 6px; }
+.wheel__col {
+  height: 180px; width: 96px; overflow-y: auto; scroll-snap-type: y mandatory;
+  scrollbar-width: none; -ms-overflow-style: none;
+  border-radius: 12px; background: var(--ink-050);
+  mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
+}
+.wheel__col::-webkit-scrollbar { display: none; }
+.wheel__pad { height: 72px; }
+.wheel__item {
+  height: 36px; line-height: 36px; text-align: center;
+  scroll-snap-align: center; font-size: var(--text-callout); color: var(--ink-500);
+  font-variant-numeric: tabular-nums; cursor: pointer; transition: color .15s ease, font-weight .15s ease;
+}
+.wheel__item.is-active { color: var(--ink-900); font-weight: 600; }
+.wheel__label { font-size: var(--text-caption); color: var(--ink-500); }
+.wheel__col:focus-visible { outline: 2px solid var(--accent-hig); outline-offset: 2px; }
+.interview-form { display: grid; gap: 14px; }
+.interview-form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { .wheel__col { width: 74px; } .interview-form .row { grid-template-columns: 1fr; } }
