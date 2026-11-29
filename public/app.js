@@ -180,6 +180,7 @@ async function logout() {
   const landing = document.getElementById('landingWrap');
   if (landing) landing.style.display = 'none';   // 退出后回到登录界面（而不是网站介绍）
   document.body.dataset.view = 'auth';
+  setLandingVideo(false);                       // 进登录页停掉背景视频
   document.getElementById('authWrap').style.display = 'block';  // 显示登录面板
   document.getElementById('dashWrap').style.display = 'none';
   if (window.__motionRefresh) setTimeout(() => window.__motionRefresh(), 30);
@@ -204,11 +205,20 @@ function switchAuth(mode) {
 }
 
 
+
+// 介绍页视频背景：离开介绍页时暂停，回到介绍页再播放（省 GPU，也避免后台解码）
+function setLandingVideo(active) {
+  const video = document.querySelector('.landing-video-bg__el');
+  if (!video) return;
+  if (active) { video.play().catch(() => {}); } else { video.pause(); }
+}
+
 // showLanding / openLogin：首页介绍页与登录页之间的切换
 function showLanding() {
   const landing = document.getElementById('landingWrap');
   if (landing) landing.style.display = '';
   document.body.dataset.view = 'landing';      // 供样式与滚动动效判断当前视图
+  setLandingVideo(true);                        // 回到介绍页恢复视频播放
   document.getElementById('authWrap').style.display = 'none';
   document.getElementById('dashWrap').style.display = 'none';
   window.scrollTo(0, 0);
@@ -235,6 +245,7 @@ function openLogin(event) {
   const landing = document.getElementById('landingWrap');
   if (landing) landing.style.display = 'none';
   document.body.dataset.view = 'auth';
+  setLandingVideo(false);                       // 进登录页停掉背景视频
   document.getElementById('authWrap').style.display = 'block';
   document.getElementById('dashWrap').style.display = 'none';
   window.scrollTo(0, 0);
@@ -249,6 +260,7 @@ function enterDashboard() {
   const landing = document.getElementById('landingWrap');
   if (landing) landing.style.display = 'none';  // 隐藏首页介绍页，避免与工作台叠加
   document.body.dataset.view = 'app';            // 标记为工作台视图
+  setLandingVideo(false);                        // 工作台不需要背景视频
   document.getElementById('authWrap').style.display = 'none'; // 隐藏登录区
   document.getElementById('dashWrap').style.display = 'block'; // 显示工作台
   document.getElementById('userBox').style.display = 'flex'; // 显示用户信息
