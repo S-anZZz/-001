@@ -21,10 +21,69 @@ let user = null;
 let token = null;
 
 // api：统一的后端请求封装，自动携带登录令牌
+
+// 字段级错误提示：红色描边 + 行内说明 + 聚焦，输入时自动清除
+function clearFieldError(input) {
+  if (!input) return;
+  input.classList.remove('is-invalid');
+  input.removeAttribute('aria-invalid');
+  const next = input.nextElementSibling;
+  if (next && next.classList && next.classList.contains('field__hint') && next.classList.contains('is-error')) next.remove();
+}
+function fieldError(input, message) {
+  if (!input) return;
+  clearFieldError(input);
+  input.classList.add('is-invalid');
+  input.setAttribute('aria-invalid', 'true');
+  const hint = UI.el('p', { class: 'field__hint is-error', text: message, id: `${input.id || 'f'}-err` });
+  input.insertAdjacentElement('afterend', hint);
+  if (input.id) input.setAttribute('aria-describedby', hint.id);
+  input.addEventListener('input', () => clearFieldError(input), { once: true });
+  input.focus();
+  UI.Toast(message, 'bad');
+}
+
+// notify：统一提示（错误红色、成功绿色、长文本自动用弹窗展示）
+function notify(message) {
+  const text = String(message ?? '');
+  const bad = /失败|错误|不能|请先|不支持|无效|不存在|已满|拒绝|仅支持|格式|过期|无权|不足/.test(text);
+  if (text.includes('\n') || text.length > 70) {
+    UI.Modal({ title: bad ? '提示' : '已完成', width: 520, content: UI.el('pre', { class: 'notify-text', text }) });
+    return;
+  }
+  UI.Toast(text, bad ? 'bad' : 'ok');
+}
+
+// 全局忙碌反馈：任何接口请求期间，把触发它的按钮置为 loading 并禁用，避免重复提交
+let pendingRequests = 0;
+let busyButton = null;
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest && e.target.closest('button');
+  if (btn && !btn.disabled) busyButton = btn;
+}, true);
+function setBusy(delta) {
+  pendingRequests = Math.max(0, pendingRequests + delta);
+  document.body.classList.toggle('is-busy', pendingRequests > 0);
+  if (!busyButton) return;
+  if (pendingRequests > 0) {
+    busyButton.dataset.wasDisabled = busyButton.disabled ? '1' : '';
+    busyButton.classList.add('is-loading');
+    busyButton.setAttribute('aria-busy', 'true');
+  } else {
+    busyButton.classList.remove('is-loading');
+    busyButton.removeAttribute('aria-busy');
+    busyButton = null;
+  }
+}
+
 async function api(path, options = {}) {
+  setBusy(1);
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) }; // 组装请求头
   if (token) headers['Authorization'] = 'Bearer ' + token; // 携带令牌
-  const res = await fetch(path, { ...options, headers }); // 发起请求
+  let res;
+  try {
+    res = await fetch(path, { ...options, headers }); // 发起请求
+  } finally { setBusy(-1); }
   const data = await res.json().catch(() => ({})); // 解析响应
   if (!res.ok || !data.ok) {
     // 后端错误统一放在 data.data 里（字符串），优先展示它，避免只看到“请求失败”
@@ -97,6 +156,8 @@ async function login(e) {
   e.preventDefault(); // 阻止表单默认提交
   const submit = e.currentTarget.querySelector('[type="submit"]');
   const label = submit.innerHTML;
+  if (!loginUser.value.trim()) { fieldError(loginUser, '请输入用户名'); return; }
+  if (!loginPwd.value) { fieldError(loginPwd, '请输入密码'); return; }
   submit.disabled = true;
   submit.textContent = '正在登录…';
   showMsg('');
@@ -127,13 +188,15 @@ async function register(e) {
   e.preventDefault(); // 阻止表单默认提交
   const role = regRole.value; // 获取注册角色
   // 密码长度校验：4~8 位
+  if (!regUser.value.trim()) { fieldError(regUser, '请填写用户名'); return; }
+  if (!regName.value.trim()) { fieldError(regName, role === 'company' ? '请填写企业名称' : '请填写姓名'); return; }
   if (regPwd.value.length < 4 || regPwd.value.length > 8) {
-    showMsg('密码需为 4~8 位', true);
+    fieldError(regPwd, '密码需为 4~8 位');
     return;
   }
   // 两次密码确认校验
   if (regPwd.value !== regPwd2.value) {
-    showMsg('两次输入的密码不一致', true);
+    fieldError(regPwd2, '两次输入的密码不一致');
     return;
   }
   try {
@@ -662,20 +725,20 @@ async function saveResumeForm(e) {
 // setDefaultResume / deleteResume / showResumeHistory：简历的其它操作
 async function setDefaultResume(id) {
   try { await api(`/api/resumes/${id}/default`, { method: 'POST' }); await openTab('resume'); }
-  catch (err) { alert(err.message); }
+  catch (err) { notify(err.message); }
 }
 
 // deleteResume：删除指定简历（同时处理默认简历回退）
 async function deleteResume(id) {
-  if (!confirm('确定删除这份简历吗？')) return;
+  if (!(await UI.confirm({ title: '请确认', message: '确定删除这份简历吗？', confirmText: '确定', danger: true }))) return;
   try { await api(`/api/resumes/${id}`, { method: 'DELETE' }); await openTab('resume'); }
-  catch (err) { alert(err.message); }
+  catch (err) { notify(err.message); }
 }
 
 // showResumeHistory：查看某份简历的修改历史
 async function showResumeHistory(id) {
   const rows = await api(`/api/resumes/${id}/history`);
-  alert(rows.length ? '该简历共保存过 ' + rows.length + ' 个历史版本：\n' + rows.map((h) => timeFmt(h.created_at)).join('\n') : '暂无历史版本');
+  notify(rows.length ? '该简历共保存过 ' + rows.length + ' 个历史版本：\n' + rows.map((h) => timeFmt(h.created_at)).join('\n') : '暂无历史版本');
 }
 
 // saveResume：保存简历（无 id 为新建，有 id 为更新）
@@ -684,7 +747,7 @@ async function saveResume(e) {
   let base64 = null, fname = null;
   const f = document.getElementById('rFile').files[0];
   if (f) {
-    if (!/\.(pdf|doc|docx)$/i.test(f.name)) return alert('仅支持 PDF / Word 附件');
+    if (!/\.(pdf|doc|docx)$/i.test(f.name)) return notify('仅支持 PDF / Word 附件');
     base64 = await readFileAsBase64(f);
     fname = f.name;
   }
@@ -825,7 +888,7 @@ async function applyJob(id, btn) {
     btn.classList.add('ghost'); // 视觉上退为次要按钮，仍可继续点击
   } catch (err) {
     btn.textContent = '投递'; // 失败恢复
-    alert(err.message); // 提示原因
+    notify(err.message); // 提示原因
   } finally {
     btn.disabled = false; // 允许重复投递
   }
@@ -895,9 +958,9 @@ function renderApplications() {
 async function showEvents(id) {
   try {
     const rows = await api(`/api/applications/${id}/events`);
-    if (!rows.length) return alert('暂无轨迹记录');
-    alert(rows.map((e) => `${timeFmt(e.created_at)}  ${e.detail || e.action}`).join('\n'));
-  } catch (err) { alert(err.message); }
+    if (!rows.length) return notify('暂无轨迹记录');
+    notify(rows.map((e) => `${timeFmt(e.created_at)}  ${e.detail || e.action}`).join('\n'));
+  } catch (err) { notify(err.message); }
 }
 
 PANELS.interviews = async (p) => {
@@ -951,7 +1014,7 @@ async function respondInterview(id, action) {
   try {
     await api(`/api/interviews/${id}/respond`, { method: 'POST', body: JSON.stringify({ action, note }) });
     await openTab('interviews');
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // futureInterviewTime：校验本地面试时间并统一提交 ISO 时间
@@ -977,7 +1040,7 @@ async function rescheduleInterview(id) {
       body: JSON.stringify({ action: 'reschedule', newTime, note })
     });
     await openTab('interviews');
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // reviewInterview：企业接受或拒绝候选人的改约申请
@@ -987,7 +1050,7 @@ async function reviewInterview(id, action) {
   try {
     await api(`/api/interviews/${id}/review`, { method: 'POST', body: JSON.stringify({ action, note }) });
     await openTab('interviews');
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 PANELS.favorites = async (p) => {
@@ -1022,22 +1085,22 @@ async function askInterview(id) {
   if (!t) return; // 取消则不发起
   try {
     const scheduledAt = futureInterviewTime(t);
-    const online = confirm('点击“确定”为线上面试，点“取消”为线下面试');
+    const online = await UI.confirm({ title: '面试形式', message: '请选择本次面试的形式', confirmText: '线上面试', cancelText: '线下面试' });
     await api(`/api/applications/${id}/interview`, {
       method: 'POST',
       body: JSON.stringify({ scheduledAt, mode: online ? 'online' : 'offline' })
     });
-    alert('面试邀约已发送，等待候选人确认');
+    notify('面试邀约已发送，等待候选人确认');
     await openTab('apps');
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // toggleFollow：关注/取消关注企业
 async function toggleFollow(companyId) {
   try {
     const d = await api(`/api/follows/${companyId}`, { method: 'POST' });
-    alert(d.followed ? '已关注该企业，有新职位会优先展示' : '已取消关注');
-  } catch (err) { alert(err.message); }
+    notify(d.followed ? '已关注该企业，有新职位会优先展示' : '已取消关注');
+  } catch (err) { notify(err.message); }
 }
 
 let receivedAttachments = new Map(); // 按投递 ID 保存附件元数据，不将文件名拼入事件代码
@@ -1047,19 +1110,19 @@ function previewApplicationAttachment(appId) {
   appId = Number(appId);
   if (!Number.isSafeInteger(appId) || appId <= 0) return;
   const attachment = receivedAttachments.get(appId);
-  if (!attachment || !attachment.attachment_path || attachment.attachment_exists === false) return alert('附件不存在或已失效');
+  if (!attachment || !attachment.attachment_path || attachment.attachment_exists === false) return notify('附件不存在或已失效');
   previewAttachment(attachment.attachment_name, attachment.attachment_path, `/api/applications/${appId}/attachment`);
 }
 
 // previewAttachment：仅允许内部投递附件 URL；个人附件仍使用原 /uploads 地址
-function previewAttachment(name, path, applicationUrl) {
+async function previewAttachment(name, path, applicationUrl) {
   if (applicationUrl && !/^\/api\/applications\/[1-9]\d*\/attachment$/.test(applicationUrl)) return;
   const url = applicationUrl || '/uploads/' + encodeURIComponent(path);
   const downloadUrl = applicationUrl ? url + '?download=1' : url;
   const isPdf = /\.pdf$/i.test(path);
   const isImg = /\.(png|jpe?g|gif|webp)$/i.test(path);
   if (!isPdf && !isImg) { // Word 等格式无法在线预览
-    if (confirm('该文件格式不支持在线预览，是否下载？')) window.open(downloadUrl, '_blank', 'noopener');
+    if (await UI.confirm({ title: '无法在线预览', message: '该文件格式不支持在线预览，是否下载到本地查看？', confirmText: '下载' })) window.open(downloadUrl, '_blank', 'noopener');
     return;
   }
   const old = document.getElementById('attachMask');
@@ -1136,9 +1199,9 @@ async function previewResume(id) {
 async function toggleFavorite(jobId) {
   try {
     const d = await api(`/api/favorites/${jobId}`, { method: 'POST' });
-    alert(d.favorited ? '已收藏' : '已取消收藏');
+    notify(d.favorited ? '已收藏' : '已取消收藏');
     if (typeof openTab === 'function') await openTab('favorites');
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // statusLabel：把投递状态码翻译成中文文案
@@ -1152,18 +1215,18 @@ async function jobOp(id, op) {
   try {
     await api(`/api/jobs/${id}/${op}`, { method: 'POST' }); // 调用对应接口
     await openTab('jobs'); // 刷新列表
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // batchOffline：批量下架勾选的职位
 async function batchOffline() {
   const ids = Array.from(document.querySelectorAll('.jobPick:checked')).map((c) => Number(c.value)); // 收集勾选
-  if (!ids.length) return alert('请先勾选要下架的职位');
+  if (!ids.length) return notify('请先勾选要下架的职位');
   try {
     const r = await api('/api/jobs/batch-offline', { method: 'POST', body: JSON.stringify({ ids }) });
-    alert(r);
+    notify(r);
     await openTab('jobs');
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // exportCsv：导出 CSV（浏览器直接用 Cookie 鉴权下载）
@@ -1355,7 +1418,7 @@ async function openJobDetail(id) {
         <div id="jobContactMsg"></div>
       </div>`;
     document.body.appendChild(mask); // 挂载弹窗
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // ---------------------------------------------------------------- 站内聊天
@@ -1621,7 +1684,7 @@ async function respondContact(id, accept, btn) {
     await openTab('notify'); // 请求处理结果回到通知面板
     const tip = document.getElementById('contactMsg');
     if (tip) tip.innerHTML = `<div class="msg">${esc(d.message)}${accept ? '，对方电话：' + esc(d.phone || '未填写') : ''}</div>`;
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
   finally { if (btn && btn.isConnected) btn.disabled = false; }
 }
 
@@ -1686,7 +1749,7 @@ async function readAllNotify() {
   try {
     await api('/api/notifications/read', { method: 'POST' }); // 调用批量已读接口
     await openTab('notify'); // 刷新面板
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 // companyJobs：企业端职位管理面板
 async function companyJobs(p) {
@@ -1834,7 +1897,7 @@ async function editJob(id) {
     document.getElementById('jobSubmit').textContent = '保存修改';
     form.style.display = 'block';
     renderSkillChips();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // renderJobsTable：渲染职位表格（含运营按钮与投递数）
@@ -1870,7 +1933,7 @@ async function republishJob(id) {
   try {
     await api(`/api/jobs/${id}/republish`, { method: 'PATCH' }); // 调用重新上架接口
     await openTab('jobs'); // 刷新列表
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // unpublishJob：下架指定职位
@@ -1878,7 +1941,7 @@ async function unpublishJob(id) {
   try {
     await api(`/api/jobs/${id}/unpublish`, { method: 'PATCH' });
     await openTab('jobs');
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 PANELS.jobs = (p) => user.role === 'seeker' ? seekerJobs(p) : companyJobs(p);
@@ -2070,7 +2133,7 @@ async function openResumeDetail(appId) {
 
 // deleteApplication：企业端删除收到的简历（软删除）
 async function deleteApplication(id) {
-  if (!confirm('确定删除这条简历记录吗？删除后不再出现在列表中。')) return;
+  if (!(await UI.confirm({ title: '请确认', message: '确定删除这条简历记录吗？删除后不再出现在列表中。', confirmText: '确定', danger: true }))) return;
   try {
     await api(`/api/applications/${id}`, { method: 'DELETE' }); // 软删除
     UI.Toast('已删除该投递记录', 'ok');
@@ -2097,7 +2160,7 @@ async function requestContact(toUserId) {
     });
     const tip = document.getElementById('jobContactMsg') || document.getElementById('appsMsg');
     if (tip) tip.innerHTML = `<div class="msg">${esc(d)}</div>`;
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 PANELS.companies = async (p) => {
@@ -2137,7 +2200,7 @@ async function rejectCompany(id) {
   try {
     await api(`/api/admin/companies/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) });
     await openTab('companies');
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // approveCompany：管理员通过企业注册审核
@@ -2145,7 +2208,7 @@ async function approveCompany(id) {
   try {
     await api(`/api/admin/companies/${id}/approve`, { method: 'POST' });
     await openTab('companies');
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 PANELS.users = async (p) => {
@@ -2200,11 +2263,11 @@ async function loadAdminUsers() {
 
 // adminDeleteUser：管理员删除用户（连带关联数据）
 async function adminDeleteUser(id, username) {
-  if (!confirm(`确定删除用户「${username}」吗？其简历、投递、消息等数据会一并删除，且不可恢复。`)) return;
+  if (!(await UI.confirm({ title: '请确认', message: `确定删除用户「${username}」吗？其简历、投递、消息等数据会一并删除，且不可恢复。`, confirmText: '确定', danger: true }))) return;
   try {
     await api(`/api/admin/users/${id}`, { method: 'DELETE' });
     await loadAdminUsers();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 PANELS.adminJobs = async (p) => {
@@ -2263,16 +2326,16 @@ async function adminJobAction(id, patch) {
   try {
     await api(`/api/admin/jobs/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
     await loadAdminJobs(); // 刷新列表
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // adminDeleteJob：管理员删除职位及其投递记录
 async function adminDeleteJob(id, title) {
-  if (!confirm(`确定删除职位「${title}」吗？该职位的投递与面试记录会一并删除。`)) return;
+  if (!(await UI.confirm({ title: '请确认', message: `确定删除职位「${title}」吗？该职位的投递与面试记录会一并删除。`, confirmText: '确定', danger: true }))) return;
   try {
     await api(`/api/admin/jobs/${id}`, { method: 'DELETE' });
     await loadAdminJobs();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // toggleUserStatus：启用或停用用户账号
@@ -2281,7 +2344,7 @@ async function toggleUserStatus(id, status) {
     await api(`/api/admin/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
     const active = document.querySelector('#dashTabs button.active');
     await openTab(active ? active.dataset.t : 'companies');
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // wrapTables：为表格套上横向滚动容器，窄屏时表格内部滚动而不是撑破页面

@@ -178,6 +178,24 @@
     return { close, box };
   }
 
+  // ---------- Confirm（基于 Modal 的 Promise 对话框） ----------
+  function confirm({ title = '请确认', message = '', confirmText = '确定', cancelText = '取消', danger = false } = {}) {
+    return new Promise((resolve) => {
+      let decided = false;
+      const done = (v) => { if (decided) return; decided = true; resolve(v); };
+      const modal = Modal({
+        title,
+        width: 440,
+        content: el('p', { class: 'confirm__text', text: message }),
+        actions: [
+          Button({ label: cancelText, variant: 'secondary', size: 'sm', onClick: () => { done(false); modal.close(); } }),
+          Button({ label: confirmText, variant: danger ? 'danger' : 'primary', size: 'sm', onClick: () => { done(true); modal.close(); } }),
+        ],
+        onClose: () => done(false),
+      });
+    });
+  }
+
   // ---------- Toast ----------
   function toastHost() {
     let host = document.getElementById('toastHost');
@@ -235,5 +253,5 @@
     });
   }
 
-  global.UI = { esc, el, Button, Field, Badge, StatusBadge, Card, DataTable, Modal, Toast, EmptyState, Skeleton, Section, applyTheme, bindTheme };
+  global.UI = { esc, el, Button, Field, Badge, StatusBadge, Card, DataTable, Modal, confirm, Toast, EmptyState, Skeleton, Section, applyTheme, bindTheme };
 })(window);

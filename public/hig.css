@@ -579,3 +579,16 @@ body.modal-open { overflow: hidden; }
 .card:has(.row-menu.is-open),
 .card-body:has(.row-menu.is-open),
 .table-scroll:has(.row-menu.is-open) { overflow: visible; }
+
+/* 统一反馈：确认框文字、长提示、忙碌态、字段错误 */
+.confirm__text { margin: 0; font-size: var(--text-callout); line-height: 1.75; color: var(--ink-900); }
+.notify-text { margin: 0; font-family: var(--font-mono); font-size: 12px; line-height: 1.8; white-space: pre-wrap; color: var(--ink-900); }
+body.is-busy { cursor: progress; }
+button.is-loading { opacity: .8; pointer-events: none; position: relative; }
+button.is-loading::after {
+  content: ''; display: inline-block; width: 12px; height: 12px; margin-left: 6px; vertical-align: -2px;
+  border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+input.is-invalid, select.is-invalid, textarea.is-invalid { border-color: var(--sys-red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sys-red) 18%, transparent); }
+.field__hint.is-error { color: var(--sys-red); }
