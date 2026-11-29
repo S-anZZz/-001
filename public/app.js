@@ -210,7 +210,7 @@ function switchAuth(mode) {
 function setLandingVideo(active) {
   const video = document.querySelector('.landing-video-bg__el');
   if (!video) return;
-  if (active) { video.play().catch(() => {}); } else { video.pause(); }
+  if (active) { video.playbackRate = 3; video.play().catch(() => {}); } else { video.pause(); }
 }
 
 // showLanding / openLogin：首页介绍页与登录页之间的切换

@@ -246,6 +246,18 @@
   };
 
 
+
+  // 7) 介绍页背景视频：3 倍速自动循环播放
+  const bgVideo = document.querySelector('.landing-video-bg__el');
+  if (bgVideo) {
+    const RATE = 3;
+    const applyRate = () => { bgVideo.playbackRate = RATE; };
+    applyRate();
+    bgVideo.addEventListener('loadedmetadata', applyRate);  // 元数据就绪后重设，避免被重置为 1
+    bgVideo.addEventListener('play', applyRate);            // 每次恢复播放都保持 3 倍速
+    bgVideo.play().catch(() => {});                        // 自动播放（已 muted，浏览器允许）
+  }
+
   // 5) 滚动指示线：下滑自左向右延展；上滑自右向左收拢并消散
   const rule = document.getElementById('scrollRule');
   const ghost = document.getElementById('scrollRuleGhost');
