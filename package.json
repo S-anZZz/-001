@@ -12,7 +12,8 @@
     "test": "node --test server.test.js",
     "test:acceptance": "node tests/acceptance.api.mjs",
     "test:ui": "node tests/acceptance.ui.mjs",
-    "test:all": "node tests/acceptance.api.mjs && node tests/acceptance.ui.mjs"
+    "test:all": "node tests/acceptance.api.mjs && node tests/acceptance.ui.mjs",
+    "test:a11y": "node tests/a11y.audit.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",

@@ -203,7 +203,7 @@ input::placeholder, textarea::placeholder { color: #9a9aa0; }
   color: #6e6e73;
   box-shadow: var(--shadow-1);
 }
-.stat-card b { display: block; margin-top: 6px; font-size: var(--text-title2); font-weight: 600; color: #1c1c1e; letter-spacing: -0.02em; }
+.stat-card b { display: block; margin-top: 6px; font-size: var(--text-title2); font-weight: 600; color: var(--ink-900); letter-spacing: -0.02em; }
 .stat-card.link:hover { border-color: var(--accent-hig); box-shadow: var(--shadow-2); transform: translateY(-1px); }
 
 /* ---------- 侧边栏与导航 ---------- */
@@ -235,6 +235,7 @@ input::placeholder, textarea::placeholder { color: #9a9aa0; }
   border-bottom: 1px solid var(--hairline);
 }
 .brand { font-size: var(--text-title3); font-weight: 650; letter-spacing: -0.02em; }
+html[data-theme="dark"] .brand .mark { background: #f5f5f7; color: #12160f; }
 
 /* ---------- 表格 ---------- */
 table.grid { border-collapse: separate; border-spacing: 0; font-size: var(--text-callout); }
@@ -302,3 +303,166 @@ table.grid tbody tr:hover td { background: #fafaf8; }
   .sidebar { width: 100%; }
   .auth-panel { padding: var(--sp-5); }
 }
+
+/* ============================================================================
+   A. 深色模式（HIG Dark Mode：层级用「越靠前越亮」的材质，而不是纯黑）
+   ========================================================================== */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ink-900: #f5f5f7;
+  --ink-700: #d6d6da;
+  --ink-500: #a1a1a6;
+  --ink-400: #8e8e93;
+  --ink-300: #636366;
+  --ink-200: #3a3a3c;
+  --ink-100: #2c2c2e;
+  --ink-050: #242426;
+  --paper: #1c1c1e;
+  --canvas: #141416;
+  --line: #38383a;
+  --line-soft: #2f2f31;
+  --line-strong: #48484a;
+  --material-thick: rgba(28, 28, 30, .88);
+  --material-regular: rgba(28, 28, 30, .72);
+  --hairline: rgba(255, 255, 255, .12);
+  --hairline-strong: rgba(255, 255, 255, .20);
+  --shadow-1: 0 1px 2px rgba(0,0,0,.5);
+  --shadow-2: 0 4px 14px rgba(0,0,0,.55);
+  --shadow-3: 0 14px 36px rgba(0,0,0,.6);
+  --accent-hig: #8fa37f;
+  --accent-hig-soft: rgba(143,163,127,.18);
+  --sys-green: #4ac06b;
+  --sys-orange: #e09245;
+  --sys-red: #ef6359;
+}
+html[data-theme="dark"] body { background: #0f0f10; color: var(--ink-900); }
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .auth-panel,
+html[data-theme="dark"] .welcome-card,
+html[data-theme="dark"] .quick-link,
+html[data-theme="dark"] .preview-person,
+html[data-theme="dark"] .preview-opportunity { background: var(--paper); border-color: var(--hairline); }
+html[data-theme="dark"] table.grid th { background: #242426; color: var(--ink-500); border-color: var(--line); }
+html[data-theme="dark"] table.grid td { border-color: #2c2c2e; }
+html[data-theme="dark"] table.grid tbody tr:hover td { background: #232325; }
+html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea {
+  background: #1c1c1e; color: var(--ink-900); border-color: var(--line-strong);
+}
+html[data-theme="dark"] button.ghost, html[data-theme="dark"] .btn.ghost,
+html[data-theme="dark"] button.tiny { background: #2c2c2e; color: var(--ink-900); border-color: var(--line-strong); }
+html[data-theme="dark"] button.ghost:hover, html[data-theme="dark"] button.tiny:hover { background: #38383a; }
+html[data-theme="dark"] .seg { background: #232325; }
+html[data-theme="dark"] .seg button.active, html[data-theme="dark"] .tab.active { background: #3a3a3c; color: #fff; }
+html[data-theme="dark"] .sidebar { background: rgba(28,28,30,.92); }
+html[data-theme="dark"] .site-header { background: rgba(18,18,20,.9); }
+html[data-theme="dark"] .badge { background: #2c2c2e; color: var(--ink-700); }
+html[data-theme="dark"] .filters { background: #1c1c1e; }
+
+/* 主题切换按钮 */
+.theme-toggle {
+  display: inline-grid; place-items: center;
+  width: 44px; height: 44px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--hairline-strong);
+  background: transparent; color: inherit; font-size: 16px;
+  cursor: pointer;
+}
+.theme-toggle:hover { background: rgba(127,127,127,.12); }
+
+/* ============================================================================
+   A. 移动端：侧栏改底部 Tab 栏（HIG Tab Bar），表格横向可滚
+   ========================================================================== */
+@media (max-width: 760px) {
+  .wrap { display: block; }
+  .sidebar {
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 40;
+    width: 100%; height: 62px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: row; align-items: center; gap: 4px;
+    overflow-x: auto; overflow-y: hidden;
+    border-right: 0; border-top: 1px solid var(--hairline);
+    backdrop-filter: blur(20px) saturate(1.3);
+  }
+  .sidebar-label, .sidebar-foot { display: none; }
+  .nav { flex-direction: row; gap: 4px; width: 100%; }
+  .nav button {
+    flex: 0 0 auto; min-width: 64px; height: 50px;
+    flex-direction: column; justify-content: center; gap: 3px;
+    font-size: 10px; padding: 0 8px; border-radius: 10px;
+  }
+  .nav button svg { width: 20px; height: 20px; }
+  .workspace-content { padding: 16px 16px 96px; }
+  .stat-grid, .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat-card { min-height: 72px; padding: 12px; }
+  .page-heading { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .page-date { display: none; }
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table-scroll table.grid { min-width: 720px; }
+  .filters { flex-direction: column; align-items: stretch; }
+  .filters .field { width: 100%; }
+  .chat-box { width: calc(100vw - 24px) !important; max-height: 80vh; }
+}
+
+/* 表格容器：小屏可横向滚动 */
+.table-scroll { overflow-x: auto; }
+
+/* ============================================================================
+   A. 骨架屏与空状态
+   ========================================================================== */
+.skeleton { position: relative; overflow: hidden; background: var(--ink-100); border-radius: 8px; }
+.skeleton::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+  transform: translateX(-100%); animation: shimmer 1.2s infinite;
+}
+html[data-theme="dark"] .skeleton { background: #2c2c2e; }
+html[data-theme="dark"] .skeleton::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,.08), transparent); }
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.skeleton-card { height: 84px; margin-bottom: 12px; }
+.skeleton-row { height: 44px; margin-bottom: 8px; }
+.empty-state {
+  display: grid; place-items: center; gap: 8px; padding: 48px 24px;
+  color: var(--ink-500); font-size: var(--text-callout); text-align: center;
+}
+.empty-state b { color: var(--ink-900); font-size: var(--text-headline); font-weight: 600; }
+
+/* ============================================================================
+   D. 运营图表（纯 SVG，不引第三方库）
+   ========================================================================== */
+.chart-card { padding: var(--sp-4); }
+.chart-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.chart-head h4 { font-size: var(--text-headline); font-weight: 600; }
+.chart-head span { font-size: var(--text-footnote); color: var(--ink-500); }
+.spark { width: 100%; height: 96px; display: block; }
+.spark path.line { fill: none; stroke: var(--accent-hig); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.spark path.area { fill: color-mix(in srgb, var(--accent-hig) 16%, transparent); stroke: none; }
+.spark circle { fill: var(--accent-hig); }
+.funnel { display: grid; gap: 10px; margin-top: 6px; }
+.funnel-row { display: grid; grid-template-columns: 88px 1fr 48px; align-items: center; gap: 10px; font-size: var(--text-subhead); }
+.funnel-bar { height: 10px; border-radius: 999px; background: var(--ink-100); overflow: hidden; }
+.funnel-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--accent-hig); }
+.funnel-row span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-700); }
+
+/* 移动端表格容器可横向滚动（不改 DOM，直接让卡片体内滚动） */
+@media (max-width: 760px) {
+  #mainContent .card-body { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #mainContent table.grid { min-width: 680px; }
+}
+
+/* ---------- D. 首屏进入动画：粒子汇聚成加号，随后淡出 ---------- */
+.intro-veil {
+  position: fixed; inset: 0; z-index: 90;
+  display: grid; place-items: center;
+  background: #0b0f0c;
+  transition: opacity .5s ease, visibility .5s ease;
+}
+.intro-veil.is-done { opacity: 0; visibility: hidden; }
+.intro-veil canvas { display: block; }
+
+/* Skip link：键盘聚焦时才出现 */
+.skip-link {
+  position: fixed; left: 12px; top: -48px; z-index: 200;
+  padding: 10px 16px; border-radius: 10px;
+  background: var(--accent-hig); color: #fff; text-decoration: none;
+  font-size: var(--text-subhead); transition: top .18s ease;
+}
+.skip-link:focus { top: 12px; }

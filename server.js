@@ -1370,7 +1370,23 @@ app.get('/api/admin/dashboard', requireAuth(['admin']), wrap(async (req, res) =>
   const [[jobs]] = await pool.query("SELECT COUNT(*) AS total, SUM(status='published') AS published, SUM(is_urgent=1) AS urgent FROM jobs"); // 职位统计
   const [[apps]] = await pool.query('SELECT COUNT(*) AS total, SUM(status=\'interview\') AS interview, SUM(status=\'accepted\') AS accepted FROM applications'); // 投递统计
   const [[recent]] = await pool.query('SELECT COUNT(*) AS c FROM applications WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)'); // 近 7 天投递
-  send(res, true, { users, jobs, apps, recentApplications: recent.c }); // 返回统计
+  // 近 7 天逐日投递量：补零，保证图表横轴连续
+  const [daily] = await pool.query(
+    `SELECT DATE(created_at) AS d, COUNT(*) AS c FROM applications
+     WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) GROUP BY DATE(created_at)`
+  );
+  const map = new Map(daily.map((r) => [String(r.d).slice(0, 10), Number(r.c)])); // 日期 -> 数量
+  const trend = [];
+  for (let i = 6; i >= 0; i -= 1) {                      // 从 6 天前到今天
+    const day = new Date(Date.now() - i * 86400000);     // 逐日回推
+    const key = day.toISOString().slice(0, 10);          // YYYY-MM-DD
+    trend.push({ date: key, count: map.get(key) || 0 }); // 缺失日期补 0
+  }
+  // 招聘漏斗：投递 → 进入面试 → 录用
+  const [[funnel]] = await pool.query(
+    "SELECT COUNT(*) AS applied, SUM(status IN ('interview','accepted')) AS interviewed, SUM(status='accepted') AS accepted FROM applications"
+  );
+  send(res, true, { users, jobs, apps, recentApplications: recent.c, trend, funnel }); // 返回统计
 }));
 
 // GET /api/admin/logs：操作日志

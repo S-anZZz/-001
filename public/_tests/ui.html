@@ -34,6 +34,20 @@ window.addEventListener('error', (e) => push('页面脚本错误', false, e.mess
     d0.querySelector('.landing-cta')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     for (let i = 0; i < 20 && doc().getElementById('authWrap').style.display !== 'block'; i++) await sleep(200);
     push('CTA 打开登录面板', doc().getElementById('authWrap').style.display === 'block', `openLogin=${typeof win().openLogin}`);
+
+    // 主题切换（HIG 深色模式）：点一次状态必变，再点一次能切回
+    const toggle = d0.getElementById('themeToggle');
+    push('顶栏有主题切换按钮', !!toggle);
+    if (toggle) {
+      const before = d0.documentElement.dataset.theme || 'system';
+      toggle.click(); await sleep(250);
+      const after = d0.documentElement.dataset.theme || 'system';
+      push('点击后进入明确主题', after === 'light' || after === 'dark', `${before} → ${after}`);
+      toggle.click(); await sleep(250);
+      const back = d0.documentElement.dataset.theme || 'system';
+      push('可再次切换', back !== after && (back === 'light' || back === 'dark'), `${after} → ${back}`);
+    }
+
     log('step: login ' + role);
 
     const [user, pass, label] = accounts[role];

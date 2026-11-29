@@ -358,14 +358,86 @@ async function openTab(id) {
   document.getElementById('pageDescription').textContent = tab.description;
   document.title = `${tab.name} · add work`;
   const panel = document.getElementById('dashPanels');
-  panel.innerHTML = '<div class="card"><div class="empty" role="status">正在为你加载…</div></div>';
+  // 骨架屏：先给结构占位，避免白屏；数据回来后再替换
+  panel.innerHTML = `
+    <div class="skeleton skeleton-card"></div>
+    <div class="card"><div class="card-body">
+      <div class="skeleton skeleton-row"></div>
+      <div class="skeleton skeleton-row"></div>
+      <div class="skeleton skeleton-row"></div>
+    </div></div>`;
   const fn = PANELS[id] || PANELS.home;
   try { await fn(panel); } catch (err) {
     panel.innerHTML = `<div class="card"><div class="card-body"><div class="msg err">${esc(err.message)}</div></div></div>`;
   }
 }
 
+
+// ---------- 深色模式：跟随系统 / 手动切换，偏好记录在 localStorage ----------
+const THEME_KEY = 'aw-theme';
+function applyTheme(mode) {
+  const root = document.documentElement;
+  if (mode === 'system' || !mode) root.removeAttribute('data-theme');
+  else root.dataset.theme = mode;
+  const btn = document.getElementById('themeToggle');
+  if (btn) {
+    const dark = mode === 'dark' || (mode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    btn.textContent = dark ? '☾' : '☀';
+    btn.setAttribute('aria-label', dark ? '切换到浅色模式' : '切换到深色模式');
+    btn.title = btn.getAttribute('aria-label');
+  }
+}
+function initTheme() {
+  applyTheme(localStorage.getItem(THEME_KEY) || 'system');
+  if (window.__themeBound) return;          // 只绑定一次，避免重复注册
+  window.__themeBound = true;
+  // 事件委托：按钮被重新渲染也不会丢监听
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('#themeToggle') : null;
+    if (!btn) return;
+    const cur = document.documentElement.dataset.theme || 'system';
+    const darkNow = cur === 'dark' || (cur === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const next = darkNow ? 'light' : 'dark';
+    localStorage.setItem(THEME_KEY, next);
+    applyTheme(next);
+  });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (!localStorage.getItem(THEME_KEY)) applyTheme('system');
+  });
+}
+document.addEventListener('DOMContentLoaded', initTheme);
+if (document.readyState !== 'loading') initTheme();
+
 const PANELS = {};
+
+// sparkline：把一串数字画成面积折线（纯 SVG，无依赖）
+function sparkline(values) {
+  const data = (values && values.length) ? values : [0, 0, 0, 0, 0, 0, 0];
+  const w = 320, h = 96, pad = 6;
+  const max = Math.max(1, ...data);
+  const step = data.length > 1 ? (w - pad * 2) / (data.length - 1) : 0;
+  const pts = data.map((v, i) => [pad + i * step, h - pad - (v / max) * (h - pad * 2)]);
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const area = `${line} L${(pad + (data.length - 1) * step).toFixed(1)},${h - pad} L${pad},${h - pad} Z`;
+  const dots = pts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.5"/>`).join('');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="近 7 日投递趋势">
+    <path class="area" d="${area}"/><path class="line" d="${line}"/>${dots}
+  </svg>`;
+}
+
+// funnelBars：漏斗三段比例条
+function funnelBars(f) {
+  const applied = Number(f && f.applied) || 0;
+  const interviewed = Number(f && f.interviewed) || 0;
+  const accepted = Number(f && f.accepted) || 0;
+  const max = Math.max(1, applied);
+  const row = (label, value) => `
+    <div class="funnel-row"><span>${label}</span>
+      <span class="funnel-bar"><i style="width:${Math.round((value / max) * 100)}%"></i></span>
+      <span>${value}</span></div>`;
+  return row('投递', applied) + row('进入面试', interviewed) + row('已录用', accepted);
+}
+
 PANELS.home = async (p) => {
   if (user.role === 'admin') { // 管理员首页展示运营看板
     const d = await api('/api/admin/dashboard');
@@ -384,6 +456,18 @@ PANELS.home = async (p) => {
             <button class="stat-card link" onclick="openTab('adminJobs')">面试中<b>${d.apps.interview || 0}</b></button>
             <button class="stat-card link" onclick="openTab('adminJobs')">已录用<b>${d.apps.accepted || 0}</b></button>
             <button class="stat-card link" onclick="openTab('logs')">近 7 天投递<b>${d.recentApplications || 0}</b></button>
+          </div>
+          <div class="chart-grid">
+            <div class="chart-card">
+              <div class="chart-head"><h4>近 7 日投递</h4><span>合计 ${(d.trend || []).reduce((a, b) => a + b.count, 0)} 次</span></div>
+              ${(d.trend || []).some((x) => x.count)
+                  ? sparkline((d.trend || []).map((x) => x.count))
+                  : '<div class="empty-state"><b>近 7 日暂无投递</b><span>发布职位后，这里会出现趋势曲线</span></div>'}
+            </div>
+            <div class="chart-card">
+              <div class="chart-head"><h4>招聘漏斗</h4><span>投递 → 面试 → 录用</span></div>
+              <div class="funnel">${funnelBars(d.funnel)}</div>
+            </div>
           </div>
           <p class="toolbar">
             <button class="tiny" onclick="exportCsv('applications')">导出投递 CSV</button>

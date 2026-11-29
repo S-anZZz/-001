@@ -26,6 +26,7 @@
       <small>让合适的人，遇见合适的工作</small>
     </a>
     <nav class="public-nav" aria-label="网站介绍导航"><a href="#about">关于 add work</a><a href="#features">功能一览</a><a href="#how-it-works">如何开始 <span aria-hidden="true">↗</span></a></nav>
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换主题">☀</button>
     <a class="header-note" id="headerNote" href="#about" onclick="return backToIntro(event)">返回网站介绍 <span aria-hidden="true">↗</span></a>
     <div class="user-box" id="userBox" style="display:none">
       <div class="user-chip">
@@ -106,7 +107,7 @@
         <section class="auth-panel" id="authPanel" aria-labelledby="authTitle">
           <div class="auth-panel-head">
             <span class="auth-kicker"><span class="auth-kicker-line"></span> YOUR NEXT CHAPTER / 01</span>
-            <h1 id="authTitle" tabindex="-1">欢迎回来</h1>
+            <h2 id="authTitle" tabindex="-1">欢迎回来</h2>
             <p id="authSubtitle">登录 add work，继续你的职业旅程。</p>
           </div>
           <div class="seg" aria-label="账号操作">
@@ -160,7 +161,7 @@
       </aside>
       <div class="workspace-content">
         <div class="page-heading">
-          <div><p class="breadcrumb">工作空间 <span aria-hidden="true">/</span> <span id="pageCrumb">概览</span></p><h1 id="pageTitle">工作台</h1><p id="pageDescription">在这里，开启新的可能。</p></div>
+          <div><p class="breadcrumb">工作空间 <span aria-hidden="true">/</span> <span id="pageCrumb">概览</span></p><h2 id="pageTitle">工作台</h2><p id="pageDescription">在这里，开启新的可能。</p></div>
           <div class="page-date" id="pageDate"></div>
         </div>
         <div id="dashPanels" aria-live="polite"></div>
@@ -169,6 +170,7 @@
     </div>
   </main>
   <!-- 页面逻辑：所有交互都在这里，defer 保证 DOM 就绪后再执行 -->
+  <script src="/intro.js?v=1" defer></script>
   <script src="/plus-particles.js?v=20261130g" defer></script>
   <script src="/motion.js?v=20261130g" defer></script>
   <script src="/app.js?v=20261130g" defer></script>
