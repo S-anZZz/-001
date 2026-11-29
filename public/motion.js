@@ -137,16 +137,6 @@
   let rafPending = false;
 
   /** 统一的可见性判断：进入视口下部即播放，离开（向上滚出）即回退 */
-  /** 背景视差：整页滚动 0→1 映射为 -7vh→+7vh 的纵向位移 */
-  function paintParallax() {
-    const bg = document.querySelector('.landing-video-bg');
-    if (!bg) return;
-    const max = Math.max(1, document.body.scrollHeight - window.innerHeight);
-    const p = Math.min(1, Math.max(0, window.scrollY / max));
-    const shift = (p - 0.5) * 2 * (window.innerHeight * 0.07);
-    bg.style.setProperty('--parallax', `${shift.toFixed(1)}px`);
-  }
-
   function evaluate() {
     rafPending = false;
     try {
@@ -178,7 +168,6 @@
       el.classList.toggle('is-visible', rect.top < vh * 0.9 && rect.bottom > 0);
     });
 
-    paintParallax();   // 背景视差跟随滚动
     } catch (err) { /* 单个元素异常不影响其它元素 */ }
   }
 
@@ -203,7 +192,6 @@
     lastH = window.innerHeight;
     evaluate();
     if (typeof window.__paintRule === 'function') window.__paintRule();  // 顺带推进顶部滚动线
-    paintParallax();                                                    // 顺带推进背景视差
   }, 120);
 
   // 真实浏览器会派发 scroll，收到后即可停掉轮询
@@ -255,7 +243,7 @@
     const wantLong = window.innerWidth >= 1024 && !saveData;
     if (wantLong && !bgVideo.src.includes('60s')) {
       bgVideo.querySelectorAll('source').forEach((s) => s.remove());
-      bgVideo.src = '/media/city-loop-60s.mp4?v=20261130e';
+      bgVideo.src = '/media/city-loop-60s.mp4?v=20261130f';
     }
     const RATE = 3;
     const applyRate = () => { bgVideo.playbackRate = RATE; };
