@@ -1883,131 +1883,189 @@ async function unpublishJob(id) {
 
 PANELS.jobs = (p) => user.role === 'seeker' ? seekerJobs(p) : companyJobs(p);
 PANELS.apps = async (p) => {
+  // P2：迁移到组件层（Card + 分段控件 + DataTable + Modal + Toast）
   const [stats, apps] = await Promise.all([
-    api('/api/applications/received/stats'), // 各状态数量
-    api('/api/applications/received'), // 全部收到的简历
+    api('/api/applications/received/stats'),
+    api('/api/applications/received'),
   ]);
-  window.__receivedApps = apps; // 缓存给筛选使用
-  receivedAttachments = new Map(apps.map((a) => [Number(a.id), a])); // 附件预览缓存
-  const tabs = [
+  window.__receivedApps = apps;
+  receivedAttachments = new Map(apps.map((a) => [Number(a.id), a]));
+
+  const TABS = [
     ['all', '全部', stats.all], ['submitted', '待查看', stats.submitted],
     ['viewed', '已查看', stats.viewed], ['interview', '待面试', stats.interview],
     ['accepted', '已录取', stats.accepted], ['rejected', '不通过', stats.rejected],
   ];
-  p.innerHTML = `
-    <div class="card">
-      <div class="card-head">收到的简历</div>
-      <div class="card-body">
-        <div id="appsMsg"></div>
-        <div class="seg" id="appStatusTabs" role="tablist">
-          ${tabs.map(([k, n, c], i) => `<button type="button" role="tab" data-status="${k}" aria-selected="${i === 0}" class="${i === 0 ? 'active' : ''}" onclick="filterReceived('${k}')">${n} <span class="count">${c || 0}</span></button>`).join('')}
-        </div>
-        <div id="receivedTable"></div>
-      </div>
-    </div>`;
-  renderReceived('all'); // 默认展示全部
-};
+  let active = 'all';
 
-// filterReceived：切换归档页签
-function filterReceived(status) {
-  document.querySelectorAll('#appStatusTabs button').forEach((b) => {
-    const on = b.dataset.status === status; // 是否当前页签
-    b.classList.toggle('active', on);
-    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  const seg = UI.el('div', { class: 'seg', role: 'tablist', 'aria-label': '按状态筛选' });
+  TABS.forEach(([key, label, count], i) => {
+    const btn = UI.el('button', {
+      type: 'button', role: 'tab', dataset: { status: key },
+      'aria-selected': i === 0 ? 'true' : 'false',
+      class: i === 0 ? 'active' : null,
+      // 切换筛选：只重绘表格，不重拉接口
+      onclick: () => {
+        active = key;
+        [...seg.children].forEach((b) => {
+          const on = b.dataset.status === key;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        paint();
+      },
+    }, UI.el('span', { text: label }), UI.el('span', { class: 'count', text: String(count || 0) }));
+    seg.append(btn);
   });
-  renderReceived(status);
-}
 
-// renderReceived：按归档状态渲染收到的简历
-function renderReceived(status) {
-  const all = window.__receivedApps || [];
-  const rows = status && status !== 'all' ? all.filter((a) => a.status === status) : all; // 过滤
-  const box = document.getElementById('receivedTable');
-  if (!box) return;
-  if (!rows.length) { box.innerHTML = '<div class="empty">该归档下暂无简历</div>'; return; }
-  box.innerHTML = `
-    <table class="grid"><thead><tr><th scope="col">候选人</th><th scope="col">投递职位</th><th scope="col">投递次数</th><th scope="col">简历附件</th><th scope="col">技能标签</th><th scope="col">经验</th><th scope="col">学历</th><th scope="col">匹配分</th><th scope="col">匹配理由</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead><tbody>
-    ${rows.map((a) => `
-      <tr>
-        <td><b>${esc(a.candidate)}</b></td>
-        <td>${esc(a.job_title)}</td>
-        <td class="num">${Number(a.apply_count) || 1}</td>
-        <td>${a.attachment_path
-          ? (a.attachment_exists === false
-              ? '<span class="match">附件已失效</span>'
-              : `<button class="tiny" onclick="previewApplicationAttachment(${Number(a.id)})">预览</button>
-                 <a class="file" href="/api/applications/${Number(a.id)}/attachment?download=1" download>下载</a>`)
-          : '<span class="match">未上传</span>'}</td>
-        <td class="match truncate" title="${esc(a.skills)}">${esc(a.skills)}</td>
-        <td class="truncate" title="${esc(a.experience)}">${esc(a.experience)}</td>
-        <td>${esc(a.education)}</td>
-        <td>${scoreCell(a.match_score)}</td>
-        <td class="match truncate" title="${esc(a.match_reasons)}">${esc(a.match_reasons)}</td>
-        <td>${badge(statusLabel(a.status), a.status)}</td>
-        <td>
-          <button class="tiny" onclick="openResumeDetail(${a.id})">查看简历</button>
-          <button class="tiny" onclick="askInterview(${a.id})">邀面试</button>
-          <button class="tiny ghost" onclick="setAppStatus(${a.id},'accepted')">录取</button>
-          <button class="tiny ghost" onclick="setAppStatus(${a.id},'rejected')">不通过</button>
-          <button class="tiny ghost" onclick="requestContact(${a.seeker_id})">交换联系方式</button>
-          <button class="tiny ghost danger" onclick="deleteApplication(${a.id})">删除</button>
-        </td>
-      </tr>`).join('')}
-    </tbody></table>`;
-}
+  const tableHost = UI.el('div', { id: 'receivedTable' });
+  const card = UI.Card({
+    title: '收到的简历',
+    subtitle: `${apps.length} 份 · 每行保留一个主操作，其余收进「⋯」`,
+    body: UI.el('div', { class: 'stack' }, seg, tableHost),
+  });
+  p.replaceChildren(card);
 
+  function rowActions(a) {
+    const primary = UI.Button({
+      label: '查看简历', variant: 'secondary', size: 'sm',
+      onClick: () => openResumeDetail(a.id),
+    });
+    const menu = UI.el('div', { class: 'row-menu' });
+    const trigger = UI.Button({
+      label: '⋯', variant: 'plain', size: 'sm',
+      ariaLabel: `更多操作：${a.candidate}`,
+      onClick: (e) => {
+        e.stopPropagation();
+        const open = menu.classList.toggle('is-open');
+        // 表格容器有横向滚动，会把下拉裁掉：改成 fixed 定位，按按钮位置计算坐标
+        const list = menu.querySelector('.row-menu__list');
+        if (open && list) {
+          const r = e.currentTarget.getBoundingClientRect();
+          list.style.position = 'fixed';
+          list.style.top = `${Math.round(r.bottom + 6)}px`;
+          list.style.right = `${Math.round(window.innerWidth - r.right)}px`;
+          list.style.zIndex = '200';
+        }
+      },
+    });
+    const list = UI.el('div', { class: 'row-menu__list', role: 'menu' });
+    const item = (label, fn, danger) => UI.el('button', {
+      type: 'button', role: 'menuitem', class: danger ? 'is-danger' : null,
+      onclick: () => {
+        menu.classList.remove('is-open');
+        const scroller = menu.closest('.table-scroll');
+        if (scroller) scroller.style.overflow = 'auto';
+        fn();
+      },
+    }, label);
+    list.append(
+      item('邀面试', () => askInterview(a.id)),
+      item('录取', () => setAppStatus(a.id, 'accepted')),
+      item('不通过', () => setAppStatus(a.id, 'rejected')),
+      item('交换联系方式', () => requestContact(a.seeker_id)),
+      item('删除', () => deleteApplication(a.id), true),
+    );
+    menu.append(trigger, list);
+    return UI.el('div', { class: 'row-actions' }, primary, menu);
+  }
+
+  function paint() {
+    const rows = active === 'all' ? apps : apps.filter((a) => a.status === active);
+    tableHost.replaceChildren(UI.DataTable({
+      empty: active === 'all' ? '还没有收到投递' : '该归档下暂无简历',
+      rowKey: (a) => a.id,
+      columns: [
+        {
+          title: '候选人',
+          render: (a) => UI.el('div', { class: 'cell-main' },
+            UI.el('b', { text: a.candidate || '—' }),
+            UI.el('span', { class: 'cell-sub', text: [a.experience, a.education].filter(Boolean).join(' · ') || '—' })),
+        },
+        { title: '投递职位', render: (a) => a.job_title || '—' },
+        { title: '投递次数', render: (a) => String(Number(a.apply_count) || 1) },
+        {
+          title: '简历附件',
+          render: (a) => {
+            if (!a.attachment_path) return UI.el('span', { class: 'muted', text: '未上传' });
+            if (a.attachment_exists === false) return UI.el('span', { class: 'muted', text: '附件已失效' });
+            return UI.el('span', { class: 'row-actions' },
+              UI.Button({ label: '预览', variant: 'plain', size: 'sm', onClick: () => previewApplicationAttachment(Number(a.id)) }),
+              UI.el('a', { class: 'file', href: `/api/applications/${Number(a.id)}/attachment?download=1`, download: '', text: '下载' }));
+          },
+        },
+        {
+          title: '匹配分',
+          // 用 DOM 构造，避免把 scoreCell 的 HTML 字符串当纯文本渲染
+          render: (a) => {
+            const score = Number(a.match_score) || 0;
+            const tone = score >= 80 ? 'high' : score >= 60 ? 'mid' : 'low';
+            return UI.el('b', { class: `score ${tone}`, text: String(score) });
+          },
+        },
+        { title: '状态', render: (a) => UI.StatusBadge(a.status) },
+        { title: '操作', render: (a) => rowActions(a) },
+      ],
+      rows,
+    }));
+  }
+  paint();
+};
 
 // openResumeDetail：企业端查看候选人完整简历（不自动改状态）
 async function openResumeDetail(appId) {
   let d;
   try {
     d = await api(`/api/applications/${appId}/resume`);   // 拉取简历详情
-  } catch (err) { alert(err.message); return; }
+  } catch (err) { UI.Toast(err.message, 'bad'); return; }
 
   if (d.candidate === '简历不可见') {                     // 候选人隐藏了简历
-    alert('该候选人未公开简历，只能通过附件或沟通了解');
+    UI.Toast('该候选人未公开简历，只能通过附件或沟通了解', 'warn');
     return;
   }
 
   const salary = d.expected_salary_min || d.expected_salary_max
     ? `${d.expected_salary_min || '-'}-${d.expected_salary_max || '-'} 元/月` : '未填写';
-  const mask = document.createElement('div');
-  mask.className = 'chat-mask';
-  mask.id = 'resumeMask';
-  mask.innerHTML = `
-    <div class="chat-box" style="width:720px;max-height:86vh">
-      <div class="chat-head">
-        <b>${esc(d.name || d.seeker_name || '候选人')} 的简历</b>
-        <button class="tiny ghost" onclick="document.getElementById('resumeMask').remove()">关闭</button>
-      </div>
-      <div class="chat-body" style="max-height:none">
-        <p class="match">投递职位：${esc(d.job_title || '-')} · 投递 ${Number(d.apply_count) || 1} 次
-          · 匹配分 ${Number(d.match_score) || 0}</p>
-        <div class="resume-grid">
-          <div><span>学历</span><b>${esc(d.education || '-')}</b></div>
-          <div><span>期望城市</span><b>${esc(d.expected_city || '-')}</b></div>
-          <div><span>期望薪资</span><b>${salary}</b></div>
-          <div><span>到岗时间</span><b>${esc(d.available_time || '-')}</b></div>
-          <div><span>求职状态</span><b>${jobStatusLabel(d.job_status)}</b></div>
-          <div><span>简历开放度</span><b>${esc(d.visibility === 'public' ? '公开' : d.visibility === 'apply_only' ? '仅投递可见' : '隐藏')}</b></div>
-        </div>
-        <h4 class="form-section">技能标签</h4><p>${esc(d.skills || '未填写')}</p>
-        <h4 class="form-section">工作经历</h4><p>${esc(d.experience || '未填写')}</p>
-        <h4 class="form-section">项目经历</h4><p>${esc(d.project_exp || '未填写')}</p>
-        <h4 class="form-section">教育经历</h4><p>${esc(d.edu_exp || '未填写')}</p>
-        <h4 class="form-section">自我评价</h4><p>${esc(d.self_eval || '未填写')}</p>
-        <h4 class="form-section">匹配理由</h4><p class="match">${esc(d.match_reasons || '-')}</p>
-        ${d.attachment_path ? `<h4 class="form-section">简历附件</h4>
-          <p><a class="file" href="/uploads/${encodeURIComponent(d.attachment_path)}" target="_blank" rel="noopener">📎 ${esc(d.attachment_name || d.attachment_path)}</a></p>` : ''}
-      </div>
-      <div class="chat-foot">
-        <button class="tiny" onclick="askInterview(${Number(appId)}); document.getElementById('resumeMask').remove()">邀面试</button>
-        <button class="tiny ghost" onclick="setAppStatus(${Number(appId)},'accepted'); document.getElementById('resumeMask').remove()">录取</button>
-        <button class="tiny ghost" onclick="setAppStatus(${Number(appId)},'rejected'); document.getElementById('resumeMask').remove()">不通过</button>
-        <button class="tiny ghost" onclick="showEvents(${Number(appId)})">投递轨迹</button>
-      </div>
-    </div>`;
-  document.body.appendChild(mask);                        // 挂载弹窗
+  const field = (label, value) => UI.el('div', { class: 'resume-field' },
+    UI.el('span', { class: 'resume-field__label', text: label }),
+    UI.el('b', { class: 'resume-field__value', text: value || '未填写' }));
+  const block = (title, text) => [
+    UI.el('h4', { class: 'resume-block__title', text: title }),
+    UI.el('p', { class: 'resume-block__text', text: text || '未填写' }),
+  ];
+
+  const content = UI.el('div', { class: 'resume-detail' },
+    UI.el('p', { class: 'resume-detail__meta',
+      text: `投递职位：${d.job_title || '-'} · 投递 ${Number(d.apply_count) || 1} 次 · 匹配分 ${Number(d.match_score) || 0}` }),
+    UI.el('div', { class: 'resume-grid' },
+      field('学历', d.education), field('期望城市', d.expected_city), field('期望薪资', salary),
+      field('到岗时间', d.available_time), field('求职状态', jobStatusLabel(d.job_status)),
+      field('简历开放度', d.visibility === 'public' ? '公开' : d.visibility === 'apply_only' ? '仅投递可见' : '隐藏')),
+    ...block('技能标签', d.skills),
+    ...block('工作经历', d.experience),
+    ...block('项目经历', d.project_exp),
+    ...block('教育经历', d.edu_exp),
+    ...block('自我评价', d.self_eval),
+    ...block('匹配理由', d.match_reasons),
+  );
+  if (d.attachment_path) {
+    content.append(UI.el('h4', { class: 'resume-block__title', text: '简历附件' }),
+      UI.el('p', null, UI.el('a', { class: 'file', href: `/uploads/${encodeURIComponent(d.attachment_path)}`, target: '_blank', rel: 'noopener',
+        text: `📎 ${d.attachment_name || d.attachment_path}` })));
+  }
+
+  const modal = UI.Modal({
+    title: `${d.name || d.seeker_name || '候选人'} 的简历`,
+    width: 720,
+    content,
+    actions: [
+      UI.Button({ label: '投递轨迹', variant: 'plain', size: 'sm', onClick: () => showEvents(Number(appId)) }),
+      UI.Button({ label: '不通过', variant: 'danger', size: 'sm', onClick: () => setAppStatus(Number(appId), 'rejected', modal) }),
+      UI.Button({ label: '录取', variant: 'secondary', size: 'sm', onClick: () => setAppStatus(Number(appId), 'accepted', modal) }),
+      UI.Button({ label: '邀面试', variant: 'primary', size: 'sm', onClick: () => askInterview(Number(appId)) }),
+    ],
+  });
+  return modal;
 }
 
 // deleteApplication：企业端删除收到的简历（软删除）
@@ -2015,16 +2073,20 @@ async function deleteApplication(id) {
   if (!confirm('确定删除这条简历记录吗？删除后不再出现在列表中。')) return;
   try {
     await api(`/api/applications/${id}`, { method: 'DELETE' }); // 软删除
+    UI.Toast('已删除该投递记录', 'ok');
     await openTab('apps'); // 刷新列表与计数
-  } catch (err) { alert(err.message); }
+  } catch (err) { UI.Toast(err.message, 'bad'); }
 }
 
 // setAppStatus：修改投递状态（查看 / 面试 / 录用 / 不合适）
-async function setAppStatus(id, status) {
+async function setAppStatus(id, status, modal) {
+  const LABEL = { viewed: '已查看', interview: '邀面试', accepted: '已录取', rejected: '未通过' };
   try {
     await api(`/api/applications/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+    UI.Toast(`状态已更新为「${LABEL[status] || status}」`, status === 'rejected' ? 'warn' : 'ok');
+    if (modal && modal.close) modal.close();
     await openTab('apps');
-  } catch (err) { alert(err.message); }
+  } catch (err) { UI.Toast(err.message, 'bad'); }
 }
 
 // requestContact：向对方发起交换联系方式请求

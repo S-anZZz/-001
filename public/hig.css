@@ -550,3 +550,32 @@ body.modal-open { overflow: hidden; }
 .sec__title { margin: 0; font-size: var(--text-title2); font-weight: 600; }
 .sec__desc { margin: 4px 0 0; font-size: var(--text-callout); color: var(--ink-500); }
 .sec__actions { display: flex; gap: 8px; }
+
+/* 表格单元格两行结构 */
+.cell-main { display: grid; gap: 2px; }
+.cell-sub { font-size: var(--text-footnote); color: var(--ink-500); }
+.seg .count {
+  display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px;
+  background: var(--ink-050); color: var(--ink-500); font-size: 11px;
+}
+.seg button.active .count { background: color-mix(in srgb, var(--accent-hig) 18%, transparent); color: var(--accent-hig); }
+.stack { display: grid; gap: 12px; }
+
+/* 简历详情（Modal 内） */
+.resume-detail { display: grid; gap: 10px; }
+.resume-detail__meta { margin: 0; font-size: var(--text-subhead); color: var(--ink-500); }
+.resume-field { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--ink-050); }
+.resume-field__label { font-size: 11px; color: var(--ink-500); }
+.resume-field__value { font-size: var(--text-subhead); font-weight: 600; }
+.resume-block__title { margin: 8px 0 0; font-size: var(--text-subhead); font-weight: 600; color: var(--ink-700); }
+.resume-block__text { margin: 0; font-size: var(--text-callout); line-height: 1.7; color: var(--ink-900); white-space: pre-wrap; }
+
+/* 行菜单展开时不要被表格滚动容器裁掉 */
+.table-scroll:has(.row-menu.is-open) { overflow: visible; }
+#mainContent .card-body:has(.row-menu.is-open),
+.card-body:has(.row-menu.is-open) { overflow: visible; }
+
+/* 菜单展开时让卡片与表格容器放开裁剪，否则下拉会被切掉 */
+.card:has(.row-menu.is-open),
+.card-body:has(.row-menu.is-open),
+.table-scroll:has(.row-menu.is-open) { overflow: visible; }

@@ -75,20 +75,25 @@ window.addEventListener('error', (e) => push('页面脚本错误', false, e.mess
     }
 
     if (role === 'company') {
-      win().openTab('apps'); await sleep(900);
-      const btn = [...doc().querySelectorAll('button')].find((b) => b.textContent.trim() === '查看简历');
-      const rows = doc().querySelectorAll('#mainContent table tbody tr').length;
+      win().openTab('apps'); await sleep(2200);   // 组件化后首屏渲染稍慢，留足时间
+      const btn = doc().querySelector('#dashPanels .row-actions .btn--secondary');
+      const rows = doc().querySelectorAll('#dashPanels table tbody tr').length;
       if (!btn && rows === 0) {
         push('简历「查看简历」按钮', true, '当前无投递数据，跳过（接口已在 API 验收覆盖）');
       } else {
         push('简历「查看简历」按钮', !!btn, `${rows} 行数据`);
-      }
-      if (btn) {
-        btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-        await sleep(1200);
-        const m = doc().getElementById('resumeMask');
-        push('简历详情弹窗', !!m);
-        push('弹窗字段完整', !!m && /技能标签|工作经历|匹配理由/.test(m.innerText));
+        if (btn) {
+          btn.click();                       // 组件按钮用原生 click 触发
+          await sleep(1500);
+          const m = doc().querySelector('.modal .modal__box');
+          push('简历详情弹窗', !!m);
+          push('弹窗字段完整', !!m && /技能标签|工作经历|匹配理由/.test(m.innerText));
+          if (m) {
+            doc().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            await sleep(250);
+            push('ESC 关闭弹窗', !doc().querySelector('.modal'));
+          }
+        }
       }
     }
     if (role === 'admin') {
