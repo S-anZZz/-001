@@ -108,6 +108,8 @@
     if (state.started) return;
     state.started = true;
     state.element.classList.add('is-visible');
+    // 非打字机：直接给每个字打上 is-typed，确保逐字浮现一定生效
+    if (!state.isTypewriter) state.chars.forEach((c) => c.classList.add('is-typed'));
     if (state.isTypewriter) {
       state.element.classList.add('is-typing');
       typeNext(state);
@@ -168,15 +170,23 @@
       el.classList.toggle('is-visible', rect.top < vh * 0.9 && rect.bottom > 0);
     });
 
+    if (window.__paintStory) window.__paintStory();   // 章节导航/计数/色调
+
+
     } catch (err) { /* 单个元素异常不影响其它元素 */ }
   }
 
   let lastRun = 0;
+  let trailing = null;
   function schedule() {
     const now = performance.now();
-    if (now - lastRun < 40) return;   // 轻量节流，避免滚动时频繁重排
+    if (now - lastRun < 40) {          // 轻量节流，避免滚动时频繁重排
+      if (!trailing) trailing = setTimeout(() => { trailing = null; lastRun = performance.now(); evaluate(); }, 260); // 滚动停止后再评估一次，避免快速跳转漏判
+      return;
+    }
     lastRun = now;
     evaluate();
+    if (!trailing) trailing = setTimeout(() => { trailing = null; lastRun = performance.now(); evaluate(); }, 260);
   }
 
   window.addEventListener('scroll', schedule, { passive: true });
@@ -306,6 +316,67 @@
     lineEls.push(el);
   });
 
+
+
+  // 8) 滚动叙事：右侧章节导航 + 左下章节计数 + 背景色调随章节微调
+  const scenes = [...document.querySelectorAll('.landing > [data-scroll-scene]')];
+  if (scenes.length) {
+    const TINTS = ['rgba(10,14,11,0)', 'rgba(96,124,96,.10)', 'rgba(120,116,86,.10)', 'rgba(84,110,124,.10)', 'rgba(110,96,124,.10)'];
+    const veil = document.querySelector('.landing-video-bg__veil');
+    const RAIL_NAMES = ['关于 add work', '功能一览', '如何开始', '遇见同频', '收尾'];
+
+    const rail = document.createElement('nav');
+    rail.className = 'chapter-rail';
+    rail.setAttribute('aria-label', '章节导航');
+    scenes.forEach((scene, i) => {
+      const a = document.createElement('a');
+      a.href = `#${scene.id || ''}`;
+      a.dataset.index = String(i);
+      a.innerHTML = `<span class="rail-label">${RAIL_NAMES[i] || `第 ${i + 1} 屏`}</span><span class="rail-dot" aria-hidden="true"></span>`;
+      a.setAttribute('aria-label', `第 ${i + 1} 屏：${RAIL_NAMES[i] || ''}`);
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        scene.scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'start' });
+      });
+      rail.append(a);
+    });
+    document.body.append(rail);
+
+    const count = document.createElement('div');
+    count.className = 'chapter-count';
+    count.setAttribute('aria-hidden', 'true');
+    document.body.append(count);
+
+    const links = [...rail.querySelectorAll('a')];
+    function paintStory() {
+      const vh = window.innerHeight || 800;
+      const mid = vh * 0.42;
+      let active = 0;
+      scenes.forEach((scene, i) => {
+        const r = scene.getBoundingClientRect();
+        if (r.top <= mid && r.bottom > mid) active = i;
+      });
+      links.forEach((a, i) => a.classList.toggle('is-active', i === active));
+      count.innerHTML = `<b>0${active + 1}</b> / 0${scenes.length}`;
+      if (veil) veil.style.setProperty('--chapter-tint', TINTS[active] || 'transparent');
+      window.__chapter = active;
+    }
+    rail.classList.add('is-ready');
+    count.classList.add('is-ready');
+    paintStory();
+    window.__paintStory = paintStory;
+  }
+
   // 首屏立即可见的内容直接播放（线条此时已注册完毕）
   evaluate();
+
+  // 安全兜底：滚动停止后仍有元素停在「未启动」状态时，补一次启动
+  setTimeout(() => {
+    states.forEach((st) => {
+      if (st.started) return;
+      const r = st.element.getBoundingClientRect();
+      if (r.width && r.top < window.innerHeight * 0.95 && r.bottom > 0) start(st);
+    });
+    evaluate();
+  }, 1200);
 })();

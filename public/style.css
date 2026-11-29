@@ -1222,3 +1222,30 @@ body:not([data-view="landing"]) .landing-video-bg { display: none; }
 .landing-hero .landing-hero-copy {
   max-width: 780px;      /* 单栏后放宽，让标题与正文有呼吸 */
 }
+
+
+/* 逐字浮现的显式兜底：非打字机文本在 start() 时直接标记 is-typed */
+.text-ready .motion-char.is-typed { opacity: 1; transform: none; }
+
+/* ============================================================================
+   滚动叙事：右侧章节导航 + 左下章节计数 + 背景色调（与文字动画解耦）
+   ========================================================================== */
+.chapter-rail {
+  position: fixed; right: 22px; top: 50%; transform: translateY(-50%); z-index: 55;
+  display: grid; gap: 14px; padding: 10px 6px;
+  opacity: 0; visibility: hidden; transition: opacity .3s ease;
+}
+.chapter-rail.is-ready { opacity: 1; visibility: visible; }
+.chapter-rail a { display: flex; align-items: center; gap: 10px; justify-content: flex-end; text-decoration: none; color: rgba(255,255,255,.55); font-size: 11px; }
+.chapter-rail .rail-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .55; transition: width .28s cubic-bezier(.2,.7,.3,1), border-radius .28s, opacity .28s; }
+.chapter-rail .rail-label { opacity: 0; transform: translateX(6px); transition: opacity .25s ease, transform .25s ease; white-space: nowrap; }
+.chapter-rail a:hover { color: #fff; }
+.chapter-rail a:hover .rail-label { opacity: .85; transform: none; }
+.chapter-rail a.is-active { color: #fff; }
+.chapter-rail a.is-active .rail-dot { width: 24px; border-radius: 999px; opacity: 1; }
+.chapter-rail a.is-active .rail-label { opacity: 1; transform: none; }
+.chapter-count { position: fixed; left: 24px; bottom: 22px; z-index: 55; font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; color: rgba(255,255,255,.6); opacity: 0; transition: opacity .3s ease; pointer-events: none; }
+.chapter-count.is-ready { opacity: 1; }
+.chapter-count b { color: #fff; font-weight: 600; }
+.landing-video-bg__veil::after { content: ''; position: absolute; inset: 0; background: var(--chapter-tint, transparent); transition: background .8s ease; pointer-events: none; }
+@media (max-width: 900px) { .chapter-rail, .chapter-count { display: none; } }
