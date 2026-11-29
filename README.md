@@ -407,3 +407,42 @@ git push -u origin main
 ## 部署
 
 详见 [DEPLOY.md](./DEPLOY.md)：创建 TiDB Cloud 免费 MySQL → Render Blueprint 部署 → 绑定 `addwork.us.ci`。
+
+## 设计规范（Apple HIG）
+
+界面在 `public/hig.css` 里按 Apple Human Interface Guidelines 覆盖了一层设计系统：
+
+| 维度 | 落地方式 |
+| --- | --- |
+| 字体 | SF Pro / 苹方优先的系统字体栈；标题 34/28/22/20，正文 15，脚注 12/11 |
+| 间距 | 4/8/12/16/24/32/48 的 8pt 网格 |
+| 圆角 | 控件 10px、卡片 16px、弹层 22px、胶囊 999px |
+| 材质 | 顶栏与侧栏用半透明 + `backdrop-filter`，卡片用 1px 描边 + 轻投影 |
+| 控件 | 最小点击区 44px；分段控件保留 iOS 滑块；行内小按钮 32px |
+| 无障碍 | 全站 `:focus-visible` 焦点环、Skip link、单 h1、`prefers-reduced-motion` 关闭动效 |
+
+## 体验增强（2026-11）
+
+| 能力 | 说明 |
+| --- | --- |
+| 深色模式 | 顶栏 ☾ 按钮切换，偏好存 localStorage；未选择时跟随系统 |
+| 移动端布局 | ≤760px 时侧栏变底部 Tab 栏，卡片两列、表格容器横向滚动 |
+| 骨架屏 | 切换面板先渲染骨架占位，数据返回后替换 |
+| 空状态 | 近 7 日无投递时给引导文案，而不是一条贴底折线 |
+| 运营图表 | 管理看板新增 7 日投递折线（纯 SVG）与投递→面试→录用漏斗 |
+| 进入动画 | 首屏一次性粒子汇聚成「+」，1.5s 后淡出（每会话一次，可被 reduced-motion 关闭） |
+
+## 验收测试
+
+```bash
+npm run test             # 单元/集成（server.test.js）
+npm run test:acceptance  # 接口层验收（25 项，本地 8081）
+npm run test:ui          # 界面层验收（55 项，无头 Edge 驱动三角色）
+npm run test:a11y        # 可访问性审计
+npm run test:all         # 接口 + 界面串行
+```
+
+- `tests/acceptance.api.mjs`：登录 → 职位 → 投递（含重复计数）→ 简历详情 → 状态流转 → 面试/聊天/通知 → 管理端看板与日志，含越权拒绝。
+- `tests/acceptance.ui.mjs` + `public/_tests/ui.html`：登录三角色，逐个打开侧栏面板校验渲染；企业端验证「查看简历」弹窗；另含主题切换检查。
+- `tests/a11y.audit.mjs`：扫描介绍页的 alt/label/h1/重复 id/Skip link，输出可执行建议。
+- 界面验收曾发现真实缺陷：Tomcat 的 `HttpURLConnection` 不支持 PATCH，已改用 `java.net.http.HttpClient`。
