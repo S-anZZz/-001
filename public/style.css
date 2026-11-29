@@ -1213,3 +1213,12 @@ body:not([data-view="landing"]) .landing-video-bg { display: none; }
   width: 100%; height: 100%;
   object-fit: cover;
 }
+
+/* ---------- 首屏：移除右侧卡片后改为单栏排版 ---------- */
+.landing-hero {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+.landing-hero .landing-hero-copy {
+  max-width: 780px;      /* 单栏后放宽，让标题与正文有呼吸 */
+}
