@@ -194,6 +194,12 @@ async function register(e) {
     fieldError(regPwd, '密码需为 4~8 位');
     return;
   }
+  // 与后端保持一致的弱口令拦截，避免提交后才被拒
+  const WEAK = ['1234', '123456', '0000', '1111', '6666', '8888', '4321', 'abcd', 'qwer', 'admin', 'root'];
+  if (WEAK.includes(regPwd.value.toLowerCase())) {
+    fieldError(regPwd, '密码过于简单，请更换更复杂的密码（如 Abc12345）');
+    return;
+  }
   // 两次密码确认校验
   if (regPwd.value !== regPwd2.value) {
     fieldError(regPwd2, '两次输入的密码不一致');

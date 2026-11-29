@@ -592,3 +592,6 @@ button.is-loading::after {
 }
 input.is-invalid, select.is-invalid, textarea.is-invalid { border-color: var(--sys-red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sys-red) 18%, transparent); }
 .field__hint.is-error { color: var(--sys-red); }
+
+/* 登录面板里的演示账号提示 */
+.auth-demo { margin: 6px 0 2px; color: var(--ink-500); line-height: 1.7; }
