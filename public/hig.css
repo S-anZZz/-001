@@ -1,0 +1,304 @@
+/* ============================================================================
+   add work · Apple HIG 设计层（在 style.css 之后加载，负责覆盖）
+   参考 Apple Human Interface Guidelines 的核心主张：
+   · Clarity  —— 字体层级分明、留白充足、信息密度克制
+   · Deference —— 内容优先，界面元素退让，用材质与层次区分区域
+   · Depth   —— 卡片、浮层用轻微阴影与圆角建立层级
+   · 触控目标 ≥ 44pt，键盘焦点可见，动效尊重「减少动态效果」
+   ========================================================================== */
+
+:root {
+  /* 字体：优先系统 SF，中文回落苹方/思源 */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+               "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* 字号阶梯（参照 HIG 的 Large Title / Title / Headline / Body / Footnote / Caption） */
+  --text-large-title: 34px;
+  --text-title1: 28px;
+  --text-title2: 22px;
+  --text-title3: 20px;
+  --text-headline: 17px;
+  --text-body: 15px;
+  --text-callout: 14px;
+  --text-subhead: 13px;
+  --text-footnote: 12px;
+  --text-caption: 11px;
+
+  /* 间距（8pt 网格） */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;
+
+  /* 圆角：HIG 里控件偏「连续圆角」，网页用接近值 */
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-sheet: 22px;
+  --radius-pill: 999px;
+
+  /* 语义色（沿用站点的橄榄绿作为强调色，其余转中性灰阶） */
+  --sys-blue: #0a84ff;
+  --sys-green: #30a14e;
+  --sys-orange: #c76a15;
+  --sys-red: #d13b32;
+  --accent-hig: #5f7154;
+  --accent-hig-soft: #eef2e8;
+
+  /* 材质与描边 */
+  --material-thick: rgba(255, 255, 255, .88);
+  --material-regular: rgba(255, 255, 255, .72);
+  --hairline: rgba(0, 0, 0, .10);
+  --hairline-strong: rgba(0, 0, 0, .16);
+
+  /* 阴影：HIG 的层级很轻，靠 1px 描边 + 低透明度投影 */
+  --shadow-1: 0 1px 2px rgba(0,0,0,.06), 0 1px 1px rgba(0,0,0,.04);
+  --shadow-2: 0 4px 12px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.05);
+  --shadow-3: 0 12px 32px rgba(0,0,0,.12), 0 2px 8px rgba(0,0,0,.06);
+
+  --tap-min: 44px;   /* 最小可点区域 */
+}
+
+/* ---------- 基础排版 ---------- */
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: #1c1c1e;
+  background: #f7f7f5;
+}
+
+h1, h2, h3, h4 { font-family: var(--font-sans); letter-spacing: -0.02em; }
+h1 { font-size: var(--text-large-title); font-weight: 700; line-height: 1.14; }
+h2 { font-size: var(--text-title1); font-weight: 600; line-height: 1.22; }
+h3 { font-size: var(--text-title2); font-weight: 600; line-height: 1.28; }
+h4 { font-size: var(--text-headline); font-weight: 600; line-height: 1.35; }
+p  { font-size: var(--text-body); }
+small, .hint, .muted { font-size: var(--text-footnote); color: #6e6e73; }
+
+/* 等宽小标签保留，但字重与字距对齐 HIG 的 caption */
+.landing-eyebrow, .paper-kicker, .art-index, .landing-caption,
+.eyebrow, .kicker {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  letter-spacing: .06em;
+  text-transform: none;
+}
+
+/* 可访问性：键盘焦点必须可见（HIG：Focus & Selection） */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--sys-blue) 65%, transparent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* ---------- 控件：按钮 ---------- */
+button, .btn, .landing-cta, .landing-explore {
+  font-family: var(--font-sans);
+  font-size: var(--text-callout);
+  font-weight: 500;
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-4);
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .12s ease;
+}
+button:active, .btn:active { transform: scale(.98); }
+
+/* 主按钮：只作用于明确的主操作，避免误伤分段控件 / 行内小按钮 */
+button.primary,
+.btn:not(.ghost) {
+  background: var(--accent-hig);
+  color: #fff;
+  box-shadow: var(--shadow-1);
+}
+button.primary:hover,
+.btn:not(.ghost):hover { background: #52634a; }
+
+/* 次按钮：描边 */
+button.ghost, .btn.ghost {
+  background: #fff;
+  color: #1c1c1e;
+  border-color: var(--hairline-strong);
+  box-shadow: none;
+}
+button.ghost:hover, .btn.ghost:hover { background: #f2f2f0; }
+
+/* 小按钮（表格行内操作）：保持 32px 但不低于可读性 */
+button.tiny {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: var(--text-footnote);
+  border-radius: 8px;
+  background: #fff;
+  border-color: var(--hairline-strong);
+  color: #1c1c1e;
+}
+button.tiny:hover { background: #f2f2f0; }
+
+/* ---------- 表单 ---------- */
+label, .field > span, .form-row > span {
+  font-size: var(--text-subhead);
+  font-weight: 500;
+  color: #3a3a3c;
+}
+input[type=text], input[type=password], input[type=email], input[type=number],
+input[type=tel], input[type=date], input[type=search], select, textarea {
+  min-height: var(--tap-min);
+  padding: 10px var(--sp-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  color: #1c1c1e;
+  background: #fff;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent-hig);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-hig) 22%, transparent);
+  outline: none;
+}
+input::placeholder, textarea::placeholder { color: #9a9aa0; }
+
+/* 分段控件（登录/注册、身份切换） */
+.seg { background: #ececea; border-radius: 10px; padding: 3px; border: 1px solid var(--hairline); }
+.seg button, .seg .seg-btn, .tab {
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: #3a3a3c;
+  border-radius: 8px;
+  font-size: var(--text-subhead);
+  font-weight: 500;
+}
+.seg button.active, .seg .seg-btn.active, .tab.active {
+  background: #fff;
+  color: #1c1c1e;
+  box-shadow: var(--shadow-1);
+}
+
+/* ---------- 卡片与容器 ---------- */
+.card, .auth-panel, .welcome-card, .quick-link, .preview-person, .preview-opportunity {
+  background: #fff;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-1);
+}
+.card-head {
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--text-headline);
+  font-weight: 600;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+}
+.stat-card {
+  min-height: 84px;
+  padding: var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: #fff;
+  font-size: var(--text-footnote);
+  color: #6e6e73;
+  box-shadow: var(--shadow-1);
+}
+.stat-card b { display: block; margin-top: 6px; font-size: var(--text-title2); font-weight: 600; color: #1c1c1e; letter-spacing: -0.02em; }
+.stat-card.link:hover { border-color: var(--accent-hig); box-shadow: var(--shadow-2); transform: translateY(-1px); }
+
+/* ---------- 侧边栏与导航 ---------- */
+.sidebar {
+  width: 248px;
+  padding: var(--sp-4) var(--sp-3);
+  background: var(--material-thick);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border-right: 1px solid var(--hairline);
+}
+.nav button {
+  min-height: 40px;
+  padding: 0 var(--sp-3);
+  border-radius: 9px;
+  font-size: var(--text-callout);
+  color: #3a3a3c;
+  background: transparent;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.nav button:hover { background: rgba(0,0,0,.05); }
+.nav button.active { background: var(--accent-hig); color: #fff; box-shadow: var(--shadow-1); }
+
+/* 顶栏：材质化 */
+.site-header, .topbar {
+  min-height: 56px;
+  background: var(--material-thick);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border-bottom: 1px solid var(--hairline);
+}
+.brand { font-size: var(--text-title3); font-weight: 650; letter-spacing: -0.02em; }
+
+/* ---------- 表格 ---------- */
+table.grid { border-collapse: separate; border-spacing: 0; font-size: var(--text-callout); }
+table.grid th {
+  height: 40px;
+  padding: 0 var(--sp-3);
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  color: #6e6e73;
+  background: #fafaf9;
+  border-bottom: 1px solid var(--hairline);
+  position: sticky; top: 0; z-index: 1;
+}
+table.grid td { padding: 10px var(--sp-3); border-bottom: 1px solid #f0f0ee; vertical-align: middle; }
+table.grid tbody tr:hover td { background: #fafaf8; }
+
+/* 徽章：胶囊 + 语义色 */
+.badge, .chip, .tag {
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline);
+  background: #f4f4f2;
+  color: #3a3a3c;
+  font-size: var(--text-caption);
+  padding: 3px 10px;
+}
+.badge[data-s=accepted] { background: color-mix(in srgb, var(--sys-green) 14%, #fff); color: #1f6b36; border-color: color-mix(in srgb, var(--sys-green) 30%, #fff); }
+.badge[data-s=rejected] { background: color-mix(in srgb, var(--sys-red) 12%, #fff); color: #8f2b24; border-color: color-mix(in srgb, var(--sys-red) 26%, #fff); }
+.badge[data-s=interview] { background: color-mix(in srgb, var(--sys-orange) 14%, #fff); color: #7a4710; border-color: color-mix(in srgb, var(--sys-orange) 28%, #fff); }
+
+/* ---------- 弹窗 / 浮层 ---------- */
+.chat-mask { background: rgba(0,0,0,.32); backdrop-filter: blur(6px); }
+.chat-box, .modal, .sheet {
+  border-radius: var(--radius-sheet);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+}
+.chat-head { padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--hairline); font-size: var(--text-headline); }
+.chat-foot { padding: var(--sp-3); border-top: 1px solid var(--hairline); gap: var(--sp-2); }
+
+/* ---------- 首页（深色视频页）的排版细调，不动配色 ---------- */
+.landing-hero-copy h1 { font-size: clamp(38px, 5.2vw, 64px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.12; }
+.landing-description { font-size: var(--text-headline); line-height: 1.75; }
+.landing-hero .landing-explore { min-height: 48px; font-size: var(--text-callout); font-weight: 500; }
+.landing-cta { min-height: 56px; border-radius: 14px; }
+.landing .journey-card { border-radius: var(--radius-card); }
+.landing-section-head h2, .landing-closing h2 { letter-spacing: -0.03em; }
+
+/* ---------- 登录页：居中卡片、字段间距 ---------- */
+.auth-wrap, .studio-auth { padding-block: clamp(24px, 6vh, 64px); }
+.auth-panel { padding: var(--sp-6); border-radius: var(--radius-sheet); box-shadow: var(--shadow-2); }
+.auth-panel h2 { font-size: var(--text-title1); margin-bottom: var(--sp-1); }
+.auth-panel form { display: grid; gap: var(--sp-3); }
+.auth-panel .field-row { display: grid; gap: var(--sp-3); }
+.auth-panel button[type=submit] { min-height: 48px; font-size: var(--text-headline); }
+
+/* ---------- 动效：尊重系统偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
+
+/* ---------- 窄屏：HIG 的 compact 宽度下收紧间距 ---------- */
+@media (max-width: 900px) {
+  :root { --text-large-title: 30px; --text-title1: 24px; --text-title2: 20px; }
+  .sidebar { width: 100%; }
+  .auth-panel { padding: var(--sp-5); }
+}

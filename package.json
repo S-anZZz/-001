@@ -9,7 +9,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test server.test.js"
+    "test": "node --test server.test.js",
+    "test:acceptance": "node tests/acceptance.api.mjs",
+    "test:ui": "node tests/acceptance.ui.mjs",
+    "test:all": "node tests/acceptance.api.mjs && node tests/acceptance.ui.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",

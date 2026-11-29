@@ -1,0 +1,75 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>add work UI 验收</title>
+<style>body{margin:0;font:12px/1.5 ui-monospace,Menlo,monospace}iframe{width:1440px;height:900px;border:0;position:absolute;left:-9999px}#out{white-space:pre-wrap;padding:12px}</style>
+</head><body>
+<iframe id="f" src="/"></iframe>
+<pre id="out">running…</pre>
+<script>
+const out = document.getElementById('out');
+const results = [];
+const log = (t) => { out.textContent = t; };
+const push = (name, ok, detail) => { results.push({ name, ok, detail: detail || '' }); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const f = document.getElementById('f');
+const doc = () => f.contentDocument;
+const win = () => f.contentWindow;
+const role = new URLSearchParams(location.search).get('role') || 'seeker';
+const accounts = { seeker: ['lilei', '123456', '求职者'], company: ['techco', '123456', '企业'], admin: ['admin', 'root123456', '管理员'] };
+
+async function reload() { await new Promise((r) => { f.onload = r; f.src = '/'; }); await sleep(900); }
+
+window.addEventListener('error', (e) => push('页面脚本错误', false, e.message));
+
+(async () => {
+  try {
+    log('step: boot');
+    await sleep(1500);
+    const d0 = doc();
+    push('首屏标题渲染', (d0.querySelector('#landingTitle')?.textContent || '').includes('优秀'));
+    push('首屏导航', d0.querySelectorAll('.public-nav a').length >= 3, `${d0.querySelectorAll('.public-nav a').length} 个`);
+    push('首屏视频背景', !!d0.querySelector('.landing-video-bg__el'));
+    d0.querySelector('.landing-cta')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await sleep(500);
+    push('CTA 打开登录面板', doc().getElementById('authWrap').style.display === 'block');
+    log('step: login ' + role);
+
+    const [user, pass, label] = accounts[role];
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: user, password: pass }) });
+    push(`${label}登录接口`, r.ok, `HTTP ${r.status}`);
+    await reload();
+    push(`${label}进入工作台`, doc().body.dataset.view === 'app', `view=${doc().body.dataset.view}`);
+
+    const tabs = [...doc().querySelectorAll('#dashTabs button')];
+    push(`${label}侧栏面板`, tabs.length >= 4, `${tabs.length} 个`);
+    for (const tab of tabs) {
+      const name = tab.textContent.trim();
+      tab.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await sleep(700);
+      const text = (doc().getElementById('mainContent')?.innerText || '').replace(/\s+/g, ' ').trim();
+      push(`${label} · ${name}`, text.length > 40, `${text.length} 字`);
+    }
+
+    if (role === 'company') {
+      win().openTab('apps'); await sleep(900);
+      const btn = [...doc().querySelectorAll('button')].find((b) => b.textContent.trim() === '查看简历');
+      push('简历「查看简历」按钮', !!btn);
+      if (btn) {
+        btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        await sleep(1200);
+        const m = doc().getElementById('resumeMask');
+        push('简历详情弹窗', !!m);
+        push('弹窗字段完整', !!m && /技能标签|工作经历|匹配理由/.test(m.innerText));
+      }
+    }
+    if (role === 'admin') {
+      const t = [...doc().querySelectorAll('#dashTabs button')].find((b) => /用户/.test(b.textContent));
+      t?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await sleep(900);
+      push('管理端用户表格', doc().querySelectorAll('#mainContent table tbody tr').length > 0, `${doc().querySelectorAll('#mainContent table tbody tr').length} 行`);
+    }
+    log(JSON.stringify({ total: results.length, passed: results.filter((x) => x.ok).length, results }));
+  } catch (e) {
+    push('测试异常', false, e.message + ' @ ' + (e.stack || '').split('\n')[1]);
+    log(JSON.stringify({ total: results.length, passed: results.filter((x) => x.ok).length, results }));
+  }
+})();
+</script></body></html>
