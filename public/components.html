@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>组件画廊 · add work</title>
+  <link rel="stylesheet" href="/style.css?v=20261130g">
+  <link rel="stylesheet" href="/hig.css?v=2">
+  <style>
+    body { background: var(--canvas); }
+    .gallery { max-width: 1080px; margin: 0 auto; padding: 32px 24px 96px; }
+    .gallery-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+    .gallery-head h1 { margin: 0; font-size: var(--text-title1); }
+    .gallery-lead { margin: 0 0 32px; color: var(--ink-500); font-size: var(--text-callout); }
+    .spec-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    .spec { padding: 16px; border: 1px dashed var(--line); border-radius: 12px; }
+    .spec > h4 { margin: 0 0 10px; font-size: var(--text-subhead); color: var(--ink-500); font-weight: 500; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .stack { display: grid; gap: 12px; }
+    .code { margin: 12px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--ink-050); color: var(--ink-700); font-family: var(--font-mono); font-size: 12px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <main class="gallery">
+    <header class="gallery-head">
+      <h1>组件画廊</h1>
+      <div class="row">
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换主题">☀</button>
+        <a class="btn btn--secondary btn--md" href="/">返回首页</a>
+      </div>
+    </header>
+    <p class="gallery-lead">P1 组件层：所有原子组件与业务组件集中在这里预览，改样式先改这一页。</p>
+    <div id="app"></div>
+  </main>
+
+  <script src="/ui.js?v=1"></script>
+  <script>
+    const { Button, Field, Badge, StatusBadge, Card, DataTable, Modal, Toast, EmptyState, Skeleton, Section, bindTheme } = UI;
+    bindTheme();
+
+    const app = document.getElementById('app');
+
+    // ---------- 按钮 ----------
+    const btnRow = (variant) => [
+      Button({ label: '小号', variant, size: 'sm', onClick: () => Toast(`点击了 ${variant} 按钮`, 'ok') }),
+      Button({ label: '中号', variant, size: 'md', onClick: () => Toast(`点击了 ${variant} 按钮`, 'ok') }),
+      Button({ label: '大号', variant, size: 'lg', onClick: () => Toast(`点击了 ${variant} 按钮`, 'ok') }),
+      Button({ label: '加载中', variant, size: 'md', loading: true }),
+      Button({ label: '禁用', variant, size: 'md', disabled: true }),
+    ];
+
+    app.append(Section({
+      title: '按钮 Button',
+      desc: '4 种变体 × 3 种尺寸；primary 每屏建议只出现一次；危险操作使用 danger 描边样式。',
+      children: [
+        ['primary', '主操作'], ['secondary', '次操作'], ['plain', '轻量'], ['danger', '危险'],
+      ].map(([variant, label]) => {
+        const box = document.createElement('div');
+        box.className = 'spec';
+        box.append(Object.assign(document.createElement('h4'), { textContent: label }));
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.append(...btnRow(variant));
+        box.append(row);
+        return box;
+      }),
+    }));
+
+    // ---------- 表单 ----------
+    const formCard = Card({
+      title: '表单字段 Field',
+      subtitle: '标签与输入自动关联 for/id，错误态带 aria-invalid 与描述',
+      body: (() => {
+        const wrap = document.createElement('div');
+        wrap.className = 'spec-grid';
+        wrap.append(
+          Field({ label: '用户名', placeholder: '请输入用户名', hint: '4-20 个字符' }),
+          Field({ label: '邮箱', type: 'email', placeholder: 'you@example.com' }),
+          Field({ label: '手机号', value: '139', error: '手机号格式不正确' }),
+          Field({ label: '自我介绍', rows: 3, placeholder: '用一两句话介绍自己' }),
+        );
+        return wrap;
+      })(),
+    });
+    app.append(Section({ title: '表单 Form', children: formCard }));
+
+    // ---------- 徽章 ----------
+    const badgeRow = ['submitted', 'viewed', 'interview', 'accepted', 'rejected', 'pending', 'published', 'offline']
+      .map((s) => StatusBadge(s));
+    const badges = document.createElement('div');
+    badges.className = 'row';
+    badges.append(...badgeRow, Badge('自定义', 'info'));
+    app.append(Section({
+      title: '徽章 Badge',
+      desc: '状态到文案与颜色的映射集中在 ui.js 的 STATUS_MAP，业务侧只传状态值。',
+      children: [Card({ title: '投递状态', body: badges })],
+    }));
+
+    // ---------- 表格 ----------
+    const rows = [
+      { id: 1, name: '李雷', job: '后端开发工程师', score: 60, status: 'submitted' },
+      { id: 2, name: '韩梅梅', job: '前端开发工程师', score: 78, status: 'interview' },
+      { id: 3, name: '赵六', job: '测试工程师', score: 42, status: 'rejected' },
+    ];
+    const table = DataTable({
+      rowKey: (r) => r.id,
+      columns: [
+        { title: '候选人', render: (r) => Object.assign(document.createElement('b'), { textContent: r.name }) },
+        { title: '投递职位', key: 'job' },
+        { title: '匹配分', render: (r) => Badge(String(r.score), r.score >= 60 ? 'ok' : 'neutral') },
+        { title: '状态', render: (r) => StatusBadge(r.status) },
+        { title: '操作', render: (r) => {
+            const actions = document.createElement('div');
+            actions.className = 'row-actions';
+            actions.append(Button({ label: '查看简历', variant: 'secondary', size: 'sm', onClick: () => openResume(r) }));
+            actions.append(MoreMenu(r));
+            return actions;
+          } },
+      ],
+      rows,
+    });
+    app.append(Section({
+      title: '数据表格 DataTable',
+      desc: '每行只保留一个主操作，其余收进「⋯」菜单；空态与加载态由组件内置。',
+      children: [Card({ title: '收到的简历', subtitle: `${rows.length} 份 · 演示数据`, body: table, padding: false })],
+    }));
+
+    function MoreMenu(r) {
+      const wrap = document.createElement('div');
+      wrap.className = 'row-menu';
+      const trigger = Button({ label: '⋯', variant: 'plain', size: 'sm', ariaLabel: `更多操作：${r.name}`, onClick: (e) => {
+        e.stopPropagation();
+        wrap.classList.toggle('is-open');
+      } });
+      const list = document.createElement('div');
+      list.className = 'row-menu__list';
+      [['邀面试', () => Toast(`已向 ${r.name} 发出面试邀约`, 'warn')],
+       ['录取', () => Toast(`已录取 ${r.name}`, 'ok')],
+       ['不通过', () => Toast(`已将 ${r.name} 标记为不通过`, 'bad')],
+      ].forEach(([label, fn]) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = label; b.addEventListener('click', () => { wrap.classList.remove('is-open'); fn(); });
+        list.append(b);
+      });
+      const del = document.createElement('button');
+      del.type = 'button'; del.textContent = '删除'; del.className = 'is-danger';
+      del.addEventListener('click', () => { wrap.classList.remove('is-open'); Toast('演示：已删除投递记录', 'bad'); });
+      list.append(del);
+      wrap.append(trigger, list);
+      return wrap;
+    }
+
+    function openResume(r) {
+      Modal({
+        title: `${r.name} 的简历`,
+        content: (() => {
+          const box = document.createElement('div');
+          box.className = 'stack';
+          [['投递职位', r.job], ['匹配分', String(r.score)], ['技能标签', 'JavaScript / React / Node'], ['工作经历', '3 年 · 中厂后端'], ['自我评价', '喜欢把复杂问题拆小，再一件件做掉。']]
+            .forEach(([k, v]) => {
+              const line = document.createElement('p');
+              line.style.margin = '0';
+              line.innerHTML = `<span style="color:var(--ink-500);font-size:12px">${k}</span><br>${UI.esc(v)}`;
+              box.append(line);
+            });
+          return box;
+        })(),
+        actions: [
+          Button({ label: '关闭', variant: 'secondary', size: 'sm', onClick: () => document.querySelector('.modal')?.remove() }),
+          Button({ label: '邀面试', variant: 'primary', size: 'sm', onClick: () => { document.querySelector('.modal')?.remove(); Toast('已发出面试邀约', 'ok'); } }),
+        ],
+      });
+    }
+
+    document.addEventListener('click', () => document.querySelectorAll('.row-menu.is-open').forEach((m) => m.classList.remove('is-open')));
+
+    // ---------- 弹窗 / Toast ----------
+    const triggers = document.createElement('div');
+    triggers.className = 'row';
+    triggers.append(
+      Button({ label: '打开弹窗', variant: 'primary', size: 'md', onClick: () => openResume({ name: '李雷', job: '后端开发工程师', score: 60 }) }),
+      Button({ label: '成功 Toast', variant: 'secondary', onClick: () => Toast('操作已完成', 'ok') }),
+      Button({ label: '失败 Toast', variant: 'secondary', onClick: () => Toast('操作失败，请重试', 'bad') }),
+      Button({ label: '警示 Toast', variant: 'secondary', onClick: () => Toast('请先处理待确认的面试', 'warn') }),
+    );
+    app.append(Section({ title: '弹窗与反馈', desc: 'Modal 支持 ESC 关闭、焦点陷阱、遮罩点击关闭；Toast 走 aria-live。', children: [Card({ title: '交互演示', body: triggers })] }));
+
+    // ---------- 状态 ----------
+    const states = document.createElement('div');
+    states.className = 'spec-grid';
+    const s1 = document.createElement('div'); s1.className = 'spec'; s1.append(Object.assign(document.createElement('h4'), { textContent: '骨架屏' }), Skeleton('row'), Skeleton('row'), Skeleton('row'));
+    const s2 = document.createElement('div'); s2.className = 'spec'; s2.append(Object.assign(document.createElement('h4'), { textContent: '空状态' }), EmptyState({ title: '还没有收到投递', hint: '发布职位后，候选人的简历会出现在这里' }));
+    states.append(s1, s2);
+    app.append(Section({ title: '加载与空状态', children: [states] }));
+
+    // ---------- 代码示例 ----------
+    const code = document.createElement('pre');
+    code.className = 'code';
+    code.textContent = `import { Button, DataTable, StatusBadge } from './ui.js';
+
+Button({ label: '保存', variant: 'primary', onClick: save });
+
+DataTable({
+  columns: [{ title: '姓名', key: 'name' }, { title: '状态', render: r => StatusBadge(r.status) }],
+  rows, loading, empty: '暂无投递',
+});`;
+    app.append(Section({ title: '用法', desc: '组件返回真实 DOM，业务侧不再拼字符串。', children: [code] }));
+  </script>
+</body>
+</html>
