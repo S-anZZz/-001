@@ -1031,3 +1031,77 @@ body:not([data-view="landing"]) .scroll-rule { display: none; }
 .resume-grid span { font-size: 11px; color: var(--ink-500); }
 .resume-grid b { font-size: 13px; font-weight: 600; }
 @media (max-width: 720px) { .resume-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- 首页 Hero：视频背景 + 文字/按钮位置微调 ---------- */
+.landing-hero {
+  position: relative;
+  isolation: isolate;          /* 建立独立层叠上下文，视频层不溢出到其它区块 */
+  overflow: hidden;
+  min-height: min(88vh, 760px);
+  padding: 72px 64px 28px;
+  border-radius: 6px;
+}
+
+/* 视频层：铺满 hero，位于内容之下 */
+.hero-video { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; }
+.hero-video__el {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: saturate(.92) contrast(1.03) brightness(.92);
+  transform: scale(1.02);                 /* 轻微放大，避免边缘露底 */
+}
+/* 遮罩：左侧压暗保证文字对比，右侧保留画面 */
+.hero-video__veil {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(98deg, rgba(12,16,12,.86) 0%, rgba(12,16,12,.72) 30%, rgba(12,16,12,.38) 58%, rgba(12,16,12,.28) 78%, rgba(12,16,12,.52) 100%),
+    linear-gradient(180deg, rgba(12,16,12,.35) 0%, rgba(12,16,12,0) 22%, rgba(12,16,12,0) 74%, rgba(12,16,12,.45) 100%);
+}
+
+/* 文案区：在视频上改为浅色，并整体下移、限宽，和右上角留出呼吸感 */
+.landing-hero-copy { position: relative; z-index: 1; max-width: 640px; padding: 8px 0 24px; }
+.landing-hero .landing-eyebrow { color: rgba(255,255,255,.72); margin-bottom: 22px; }
+.landing-hero h1 { color: #fff; }
+.landing-hero .landing-description { color: rgba(255,255,255,.86); }
+.landing-hero-bottom { color: rgba(255,255,255,.7); border-bottom-color: rgba(255,255,255,.22); position: relative; z-index: 1; }
+
+/* 原来的「向下」改成描边胶囊按钮，位置下移一点，悬停有填色反馈 */
+.landing-hero .landing-explore {
+  margin-top: 30px;
+  padding: 0 22px;
+  height: 46px;
+  gap: 18px;
+  border: 1px solid rgba(255,255,255,.55);
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(255,255,255,.06);
+  backdrop-filter: blur(6px);
+  transition: background .25s ease, border-color .25s ease, color .25s ease;
+}
+.landing-hero .landing-explore:hover { background: #fff; color: var(--ink-900); border-color: #fff; }
+.landing-hero .landing-explore::after { display: none; }   /* 不再叠动画线，避免和胶囊边框重复 */
+
+/* 右侧纸卡：在视频上做玻璃化处理，位置略微下移，避免和标题顶到一条线 */
+.landing-hero .landing-art {
+  position: relative; z-index: 1;
+  margin-top: 12px;
+  background: rgba(255,255,255,.08);
+  border-color: rgba(255,255,255,.22);
+  backdrop-filter: blur(8px);
+  border-radius: 6px;
+}
+.landing-hero .art-index, .landing-hero .art-caption { color: rgba(255,255,255,.66); }
+.landing-hero .art-caption { border-color: rgba(255,255,255,.18); }
+.landing-hero .talent-card { background: rgba(255,255,255,.94); }
+.landing-hero .future-card { box-shadow: 0 18px 40px #0006; }
+.landing-hero .opportunity-orbit { border-color: rgba(255,255,255,.18); }
+
+/* 窄屏：视频仍在，但文案不再限宽，按钮与卡片改为上下排列 */
+@media (max-width: 1024px) {
+  .landing-hero { padding: 56px 28px 22px; min-height: auto; }
+  .landing-hero-copy { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-video__el { transform: none; }
+}

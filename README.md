@@ -362,6 +362,7 @@ add work/
 │   ├── app.js                前端全部交互逻辑（单页应用，无框架）
 │   ├── style.css             黑白设计系统：变量、布局、表格、弹窗
 │   ├── terms.html            用户协议与隐私政策
+│   ├── media/                首页视频背景（city-loop.mp4 / city-poster.jpg）
 │   ├── motion.js             首页文字动效（逐字浮现 / 打字机 / 线条展开）
 │   └── plus-particles.js     收尾区块的粒子十字
 ├── sql/
