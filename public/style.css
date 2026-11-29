@@ -1249,3 +1249,23 @@ body:not([data-view="landing"]) .landing-video-bg { display: none; }
 .chapter-count b { color: #fff; font-weight: 600; }
 .landing-video-bg__veil::after { content: ''; position: absolute; inset: 0; background: var(--chapter-tint, transparent); transition: background .8s ease; pointer-events: none; }
 @media (max-width: 900px) { .chapter-rail, .chapter-count { display: none; } }
+
+/* 章节导航只在介绍页显示，工作台/登录页隐藏；窄屏也隐藏 */
+body:not([data-view="landing"]) .chapter-rail,
+body:not([data-view="landing"]) .chapter-count { display: none !important; }
+@media (max-width: 900px) { .chapter-rail, .chapter-count { display: none !important; } }
+
+/* ---------- 主题切换过渡：整页颜色平滑渐变 + View Transition 交叉淡入 ---------- */
+html { transition: background-color .34s ease, color .34s ease; }
+body, .card, .sidebar, .site-header, .stat-card, .auth-panel, .journey-card,
+table.grid th, table.grid td, input, select, textarea, button {
+  transition: background-color .34s ease, border-color .34s ease, color .34s ease, box-shadow .34s ease;
+}
+::view-transition-old(root) { animation: theme-fade-out .26s ease both; }
+::view-transition-new(root) { animation: theme-fade-in .34s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes theme-fade-out { to { opacity: 0; } }
+@keyframes theme-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  html, body, .card, .sidebar, .site-header { transition: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}

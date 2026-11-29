@@ -462,6 +462,7 @@ function initTheme() {
     const darkNow = cur === 'dark' || (cur === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     const next = darkNow ? 'light' : 'dark';
     localStorage.setItem(THEME_KEY, next);
+    // 直接切换主题：颜色过渡由 CSS 的 transition 完成（比 View Transition 更稳）
     applyTheme(next);
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -1900,32 +1901,74 @@ async function editJob(id) {
   } catch (err) { notify(err.message); }
 }
 
-// renderJobsTable：渲染职位表格（含运营按钮与投递数）
+// renderJobsTable：渲染职位表格（P3：迁移到 DataTable + 行内主操作 + 更多菜单）
 function renderJobsTable(jobs) {
-  const t = document.getElementById('jobsTable');
-  if (!jobs.length) { t.innerHTML = '<div class="empty">还没有发布职位</div>'; return; }
-  t.innerHTML = `
-    <table class="grid"><thead><tr><th scope="col">选择</th><th scope="col">职位</th><th scope="col">地点</th><th scope="col">薪资</th><th scope="col">投递数</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead><tbody>
-      
-      ${jobs.map((j) => `
-        <tr>
-          <td><input type="checkbox" class="jobPick" value="${j.id}"></td>
-          <td><b>${esc(j.title)}</b>${j.is_top ? ' ' + badge('置顶', 'accepted') : ''}${j.is_urgent ? ' ' + badge('急招', 'interview') : ''}</td>
-          <td>${esc(j.location)}</td>
-          <td class="num">${j.salary_min || 0}-${j.salary_max || '不限'}</td>
-          <td class="num">${j.apply_count || 0}</td>
-          <td>${badge({ offline: '已下架', published: '已发布' }[j.status] || j.status, j.status)}</td>
-          <td>
-            <button class="tiny" onclick="editJob(${j.id})">编辑</button>
-            <button class="tiny ghost" onclick="jobOp(${j.id},'refresh')">刷新</button>
-            <button class="tiny ghost" onclick="jobOp(${j.id},'top')">${j.is_top ? '取消置顶' : '置顶'}</button>
-            <button class="tiny ghost" onclick="jobOp(${j.id},'urgent')">${j.is_urgent ? '取消急招' : '急招'}</button>
-            ${j.status === 'offline'
-              ? `<button class="tiny" onclick="republishJob(${j.id})">上架</button>`
-              : `<button class="tiny ghost" onclick="unpublishJob(${j.id})">下架</button>`}
-          </td>
-        </tr>`).join('')}
-    </tbody></table>`;
+  const host = document.getElementById('jobsTable');
+  if (!host) return;
+  if (!jobs.length) return host.replaceChildren(UI.EmptyState({ title: '还没有发布职位', hint: '点击右上角「发布新职位」开始招聘' }));
+
+  const opMenu = (j) => {
+    const menu = UI.el('div', { class: 'row-menu' });
+    const trigger = UI.Button({
+      label: '⋯', variant: 'plain', size: 'sm', ariaLabel: `更多操作：${j.title}`,
+      onClick: (e) => {
+        e.stopPropagation();
+        const open = menu.classList.toggle('is-open');
+        const list = menu.querySelector('.row-menu__list');
+        if (open && list) {
+          const r = e.currentTarget.getBoundingClientRect();
+          list.style.position = 'fixed';
+          list.style.top = `${Math.round(r.bottom + 6)}px`;
+          list.style.right = `${Math.round(window.innerWidth - r.right)}px`;
+          list.style.zIndex = '200';
+        }
+      },
+    });
+    const list = UI.el('div', { class: 'row-menu__list', role: 'menu' });
+    const item = (label, fn) => UI.el('button', {
+      type: 'button', role: 'menuitem',
+      onclick: () => { menu.classList.remove('is-open'); fn(); },
+    }, label);
+    list.append(
+      item('刷新', () => jobOp(j.id, 'refresh')),
+      item(j.is_top ? '取消置顶' : '置顶', () => jobOp(j.id, 'top')),
+      item(j.is_urgent ? '取消急招' : '急招', () => jobOp(j.id, 'urgent')),
+      j.status === 'offline' ? item('上架', () => republishJob(j.id)) : item('下架', () => unpublishJob(j.id)),
+    );
+    menu.append(trigger, list);
+    return menu;
+  };
+
+  host.replaceChildren(UI.DataTable({
+    rowKey: (j) => j.id,
+    columns: [
+      {
+        title: '选择',
+        render: (j) => {
+          const box = UI.el('input', { type: 'checkbox', class: 'jobPick', value: String(j.id) });
+          box.setAttribute('aria-label', `选择职位 ${j.title}`);
+          return box;
+        },
+      },
+      {
+        title: '职位',
+        render: (j) => UI.el('div', { class: 'cell-main' },
+          UI.el('div', null,
+            UI.el('b', { text: j.title || '—' }),
+            j.is_top ? UI.Badge('置顶', 'ok') : null,
+            j.is_urgent ? UI.Badge('急招', 'warn') : null),
+          UI.el('span', { class: 'cell-sub', text: [j.education, j.experience].filter(Boolean).join(' · ') || '不限' })),
+      },
+      { title: '地点', render: (j) => j.location || '—' },
+      { title: '薪资', render: (j) => `${j.salary_min || 0}-${j.salary_max || '不限'}` },
+      { title: '投递数', render: (j) => String(j.apply_count || 0) },
+      { title: '状态', render: (j) => UI.StatusBadge(j.status, { offline: '已下架', published: '在招' }[j.status]) },
+      { title: '操作', render: (j) => UI.el('div', { class: 'row-actions' },
+          UI.Button({ label: '编辑', variant: 'secondary', size: 'sm', onClick: () => editJob(j.id) }),
+          opMenu(j)) },
+    ],
+    rows: jobs,
+  }));
 }
 
 // republishJob：把已下架职位重新上架
