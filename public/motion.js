@@ -250,6 +250,13 @@
   // 7) 介绍页背景视频：3 倍速自动循环播放
   const bgVideo = document.querySelector('.landing-video-bg__el');
   if (bgVideo) {
+    // 桌面端用 60 秒长版本（内容更完整），窄屏/省流模式用 16 秒轻量版本
+    const saveData = navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ''));
+    const wantLong = window.innerWidth >= 1024 && !saveData;
+    if (wantLong && !bgVideo.src.includes('60s')) {
+      bgVideo.querySelectorAll('source').forEach((s) => s.remove());
+      bgVideo.src = '/media/city-loop-60s.mp4?v=20261130e';
+    }
     const RATE = 3;
     const applyRate = () => { bgVideo.playbackRate = RATE; };
     applyRate();
