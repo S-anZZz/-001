@@ -996,6 +996,7 @@ PANELS.interviews = async (p) => {
                   : `${i.status === 'pending' ? `<button class="tiny" onclick="respondInterview(${Number(i.id)},'confirm')">确认</button>` : ''}
                     ${['pending', 'confirmed'].includes(i.status) ? `<button class="tiny ghost" onclick="rescheduleInterview(${Number(i.id)})">改约</button>` : ''}
                     ${['pending', 'confirmed', 'rescheduled'].includes(i.status) ? `<button class="tiny ghost" onclick="respondInterview(${Number(i.id)},'decline')">拒绝</button>` : '<span class="match">已处理</span>'}`}
+                <button class="tiny ghost" onclick="openChat(${isCompany ? Number(i.seeker_id) : Number(i.company_id)}, '${isCompany ? (i.candidate || '候选人').replace(/'/g, "") : (i.company || '企业').replace(/'/g, "")}')">聊一下</button>
                 ${i.application_id ? `<button class="tiny ghost" onclick="showEvents(${Number(i.application_id)})">历史</button>` : ''}
               </td>
             </tr>`).join('')}
@@ -2123,6 +2124,11 @@ PANELS.apps = async (p) => {
       label: '查看简历', variant: 'secondary', size: 'sm',
       onClick: () => openResumeDetail(a.id),
     });
+    const chatBtn = UI.Button({
+      label: '聊一下', variant: 'plain', size: 'sm',
+      ariaLabel: `与 ${a.candidate || '候选人'} 聊天`,
+      onClick: () => openChat(a.seeker_id, a.candidate),
+    });
     const menu = UI.el('div', { class: 'row-menu' });
     const trigger = UI.Button({
       label: '⋯', variant: 'plain', size: 'sm',
@@ -2159,7 +2165,7 @@ PANELS.apps = async (p) => {
       item('删除', () => deleteApplication(a.id), true),
     );
     menu.append(trigger, list);
-    return UI.el('div', { class: 'row-actions' }, primary, menu);
+    return UI.el('div', { class: 'row-actions' }, primary, chatBtn, menu);
   }
 
   function paint() {
